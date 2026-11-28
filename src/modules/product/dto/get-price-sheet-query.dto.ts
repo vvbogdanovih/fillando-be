@@ -1,8 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
+import { IsIn, IsMongoId, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
 
 export class GetPriceSheetQueryDto {
+	@ApiPropertyOptional({ description: 'Product category ID' })
+	@IsOptional()
+	@IsMongoId()
+	category_id?: string
+
+	@ApiPropertyOptional({ enum: ['true', 'false'] })
+	@IsOptional()
+	@IsIn(['true', 'false'])
+	in_stock?: string
+
 	@ApiPropertyOptional({
 		example: 'PLA',
 		description: 'Search by product name, SKU or attribute value'

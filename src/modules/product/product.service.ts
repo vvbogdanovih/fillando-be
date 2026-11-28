@@ -299,11 +299,15 @@ export class ProductService {
 		}
 	) {
 		const { q, page = 1, limit = 50 } = query
+		const allowedIds = query.category_id
+			? [query.category_id].filter(id => !visible || visible.ids.includes(id))
+			: visible?.ids
 		const result = await this.productVariantRepository.findPriceSheet({
 			q,
 			page,
 			limit,
-			categoryIds: visible?.ids.map(id => new Types.ObjectId(id))
+			inStockOnly: query.in_stock === 'true',
+			categoryIds: allowedIds?.map(id => new Types.ObjectId(id))
 		})
 		const byId =
 			visible && (await visible.content(result.items.map(item => item.category_id ?? '')))

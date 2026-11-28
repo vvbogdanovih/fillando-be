@@ -120,16 +120,16 @@ export const STOREFRONT_CONTENT_DEFAULTS: StorefrontContent = {
 	],
 	banner: {
 		eyebrow: 'Fillando',
-		title: 'Усе для того, що ви створюєте',
-		accent: 'створюєте',
+		title: 'Філамент для 3D-друку',
+		accent: '3D-друку',
 		text: 'Ціни й наявність видно одразу. Відправляємо Новою Поштою щодня.',
-		button_label: 'До каталогу',
-		button_href: '/catalog'
+		button_label: 'Переглянути філамент',
+		button_href: '/filament'
 	},
 	side_promo: {
 		title: 'Купуєте оптом?',
 		text: 'Залиште заявку — підготуємо ціни й умови для вашого бізнесу.',
-		button_label: 'Заповнити форму',
+		button_label: 'Запитати оптові ціни',
 		action: 'wholesale-form',
 		button_href: null
 	},

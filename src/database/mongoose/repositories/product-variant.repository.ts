@@ -652,6 +652,7 @@ export class ProductVariantRepository extends BaseRepository<ProductVariant> {
 	 */
 	async findPriceSheet(params: {
 		q?: string
+		inStockOnly?: boolean
 		page: number
 		limit: number
 		/** Publicly visible categories (TD-0013); omitted only by callers predating the tree. */
@@ -664,6 +665,7 @@ export class ProductVariantRepository extends BaseRepository<ProductVariant> {
 			{
 				$match: {
 					status: ProductStatus.ACTIVE,
+					...(params.inStockOnly ? { stock: { $gt: 0 } } : {}),
 					...(categoryIds ? { category_id: { $in: categoryIds } } : {})
 				}
 			},

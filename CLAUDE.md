@@ -45,6 +45,17 @@ already be taken on 127.0.0.1 by another process on the machine, which then answ
 (empty 404, 401, «socket hang up», a hung request: the integration flakes of Plan-0010 D06.6).
 Do not remove it, and always `app.close()` an app a suite creates.
 
+Two more test-only shims (2026-12-07, dependency audit), both in the Jest configs and
+`test/jest.setup.ts`: `sanitize-html` ≥ 2.17.7 sits on an ESM-only `htmlparser2` (and
+`domhandler`, `domutils`, `dom-serializer`, `domelementtype`, `entities`), so `transformIgnorePatterns`
+lets `ts-jest` (`allowJs`) compile exactly those to CommonJS — Node itself loads them through
+`require(esm)`; and mongodb ≥ 7.9 loads `os` with a dynamic `import()` that Jest's CommonJS sandbox
+refuses (the driver then sends an empty handshake: «Missing required sub-document 'driver'»), so the
+setup file resolves its runtime adapter with `require`. Do not switch to
+`--experimental-vm-modules` instead: it makes the parser above load as real ESM and breaks every
+suite importing `sanitize-html`. `prettier` is pinned exactly (3.8.3): a newer one reformats
+union types across `src/` on the next `yarn lint` (which runs `--fix`).
+
 ## Architecture
 
 NestJS backend with MongoDB (via Mongoose). No global prefix in the app (nginx adds `/api` in production). Swagger at `/swagger`.

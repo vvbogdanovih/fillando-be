@@ -1,10 +1,28 @@
 {
 	"moduleFileExtensions": ["js", "json", "ts"],
 	"rootDir": "../src",
-	"moduleNameMapper": { "^src/(.*)$": "<rootDir>/$1" },
+	"moduleNameMapper": {
+		"^src/(.*)$": "<rootDir>/$1"
+	},
 	"setupFiles": ["<rootDir>/../test/jest.setup.ts"],
 	"testRegex": ".*\\.int-spec\\.ts$",
-	"transform": { "^.+\\.(t|j)s$": "ts-jest" },
+	"transform": {
+		"^.+\\.ts$": "ts-jest",
+		"^.+\\.js$": [
+			"ts-jest",
+			{
+				"tsconfig": {
+					"allowJs": true,
+					"module": "commonjs",
+					"esModuleInterop": true
+				},
+				"isolatedModules": true
+			}
+		]
+	},
 	"testEnvironment": "node",
-	"testTimeout": 30000
+	"testTimeout": 30000,
+	"transformIgnorePatterns": [
+		"/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities)/)"
+	]
 }

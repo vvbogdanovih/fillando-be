@@ -41,6 +41,21 @@ for (const [key, value] of Object.entries(defaults)) {
 // Jest sets NODE_ENV=test, which the env schema does not accept.
 process.env.NODE_ENV = 'development'
 
+// mongodb ≥ 7.9 loads `os` with a dynamic `import()`, which Jest's CommonJS sandbox refuses; the
+// driver swallows the failure and every handshake goes out without client metadata — the server
+// answers «Missing required sub-document 'driver'». `--experimental-vm-modules` would allow the
+// import but loads the ESM-only parser under `sanitize-html` as real ESM, which the CommonJS
+// transform cannot serve. So, in tests only, the adapter comes from `require`.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const runtimeAdapters = require('mongodb/lib/runtime_adapters') as {
+	resolveRuntimeAdapters: (options: { runtimeAdapters?: { os?: unknown } }) => Promise<unknown>
+}
+runtimeAdapters.resolveRuntimeAdapters = options =>
+	Promise.resolve({
+		// eslint-disable-next-line @typescript-eslint/no-require-imports
+		os: options.runtimeAdapters?.os ?? (require('node:os') as unknown)
+	})
+
 // Integration HTTP (Plan-0010 D06.6). supertest gives a server that is not listening `listen(0)`
 // — the wildcard address — and then connects to 127.0.0.1. On macOS a wildcard listener may be
 // handed a port another process on the machine already listens on at 127.0.0.1, and that process

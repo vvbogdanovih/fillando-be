@@ -28,5 +28,8 @@ COPY --from=builder /app/package.json /app/yarn.lock ./
 RUN yarn install --frozen-lockfile --production
 COPY --from=builder /app/dist ./dist
 
+# Run as the image's unprivileged `node` user, not root: the app only reads its files (nothing is
+# written to disk), and Chromium already runs with --no-sandbox, its profile in /tmp.
+USER node
 EXPOSE 4000
 CMD ["node", "dist/main"]

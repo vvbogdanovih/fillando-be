@@ -174,6 +174,7 @@ what the storefront pins the message to (Plan-0005, screen «Чекаут: по�
 | `400`  | `COUPON_INVALID`               | —                                                 | no active coupon with that code                            |
 | `400`  | `COUPON_EXPIRED`               | —                                                 | the coupon's `valid_until` has passed                      |
 | `400`  | `COUPON_NOT_APPLICABLE`        | —                                                 | every line is on a sale at least as large as the coupon, so it would buy nothing (TD-0012) |
+| `400`  | `COD_MIN_ORDER_TOTAL`          | `min_total` (200)                                 | `COD` with `total_price` (after the coupon) under 200 ₴   |
 
 `OUT_OF_STOCK` and `INSUFFICIENT_STOCK` are split because the advice differs: at zero there is
 nothing left to reduce, so the text asks for the line to be removed rather than for a smaller
@@ -183,6 +184,10 @@ The payment/delivery combination refusal (`COD` needs a carrier, `CASH` needs pi
 `400` with a Ukrainian sentence and no `code` — it is not tied to one cart line.
 `validateDeliveryData` is shared with the admin `PATCH /orders/:id`, so an admin edit missing
 the same fields answers with the same codes.
+
+`COD_MIN_ORDER_TOTAL` (owner, 2026-12-12) is checked after the coupon and before the order number
+is taken. The buyer's own payment-method change applies it too; the admin `PATCH /orders/:id` does
+not — a manager may agree COD for a smaller order with the buyer.
 
 ---
 

@@ -312,7 +312,8 @@ an offline order onto LiqPay stays an admin action.
 2. `payment_status ∉ {PENDING, FAILED}` or `order_status ∉ {NEW, PROCESSING, CONFIRMED}` →
    `409 { code: 'PAYMENT_METHOD_LOCKED' }`. A TTN ships the order (`SHIPPED`, TD-0011) and from
    then on the parcel may carry a COD invoice; the admin can still change it via `PATCH /orders/:id`.
-3. Delivery rule → `400` (COD only with `NOVA_POST`/`COURIER`, CASH only with `PICKUP`).
+3. Delivery rule → `400` (COD only with `NOVA_POST`/`COURIER`, CASH only with `PICKUP`); then
+   COD on an order whose `total_price` is below 200 ₴ → `400 { code: 'COD_MIN_ORDER_TOTAL', min_total: 200 }`.
 4. `findOneAndUpdate` **pinned on the state read** in step 2 — payment status, order status
    **and the current method**: a callback that flipped the payment to `PAID` in between, or a
    second tab that already switched the method, makes the filter miss. The miss is re-read once:

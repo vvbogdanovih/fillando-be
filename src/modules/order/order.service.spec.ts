@@ -1019,6 +1019,33 @@ describe('OrderService — the buyer changes the payment method (TD-0009 §5.4.1
 		expect(result.payment_method).toBe(PaymentMethod.COD)
 	})
 
+	it('refuses COD for an order below the minimum total, before writing anything', async () => {
+		const { service, update, emailService } = buildService(
+			failedCardOrder({ subtotal_price: 199.99, total_price: 199.99 })
+		)
+
+		const error = (await service
+			.changePaymentMethodPublic(ORDER_NUMBER, validToken, cod)
+			.catch((e: unknown) => e)) as BadRequestException
+
+		expect(error).toBeInstanceOf(BadRequestException)
+		expect(error.getResponse()).toMatchObject({ code: 'COD_MIN_ORDER_TOTAL', min_total: 200 })
+		expect(update).not.toHaveBeenCalled()
+		expect(emailService.sendPaymentMethodChanged).not.toHaveBeenCalled()
+	})
+
+	it('still lets such an order move to IBAN: the minimum is about COD only', async () => {
+		const { service, update } = buildService(
+			failedCardOrder({ subtotal_price: 150, total_price: 150 })
+		)
+
+		await service.changePaymentMethodPublic(ORDER_NUMBER, validToken, {
+			payment_method: PaymentMethod.IBAN as const
+		})
+
+		expect(update).toHaveBeenCalledTimes(1)
+	})
+
 	it('refuses cash for a parcel with a Ukrainian message: the delivery rule applies here too', async () => {
 		const { service, update } = buildService(failedCardOrder())
 
@@ -1913,6 +1940,116 @@ describe('OrderService.create — every refusal the buyer can read is Ukrainian 
 		expect(body.message).toBe(
 			'Термін дії купона «SPRING24» закінчився — оформіть замовлення без нього'
 		)
+	})
+})
+
+describe('OrderService.create — Накладний платіж needs an order of at least 200 ₴ (owner, 2026-12-12)', () => {
+	const VARIANT_ID = '64b8f0000000000000000001'
+
+	const buildService = (price: number, coupon: unknown = null) => {
+		const orderRepository = {
+			create: jest.fn().mockRejectedValue(new Error('stop after guards'))
+		}
+		const numbersRepository = { increment: jest.fn().mockResolvedValue(123) }
+		const service = new OrderService(
+			orderRepository as never,
+			numbersRepository as never,
+			{
+				findByIds: jest.fn().mockResolvedValue([
+					{
+						_id: new Types.ObjectId(VARIANT_ID),
+						product_id: new Types.ObjectId('64b8f0000000000000000002'),
+						name: 'PLA 1.75 чорний',
+						sku: 'SKU-1',
+						vendor_product_sku: 'V-1',
+						price,
+						stock: 10,
+						status: ProductStatus.ACTIVE,
+						images: []
+					}
+				])
+			} as never,
+			{ findActiveByCode: jest.fn().mockResolvedValue(coupon) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{
+				beginRead: jest
+					.fn()
+					.mockResolvedValue({ initialized: false, revision: 0, epoch: 0 }),
+				finishRead: jest.fn().mockResolvedValue(undefined)
+			} as never
+		)
+		return { service, numbersRepository }
+	}
+
+	const dto = (payment_method: PaymentMethod, coupon_code?: string) => ({
+		items: [{ variant_id: VARIANT_ID, quantity: 1 }],
+		customer: { name: 'Тест', phone: '+380000000000', email: 'buyer@example.com' },
+		payment_method,
+		delivery_method: DeliveryMethod.NOVA_POST,
+		delivery_address: {
+			city_name: 'Київ',
+			warehouse_description: 'Відділення №1',
+			warehouse_number: 1
+		},
+		...(coupon_code ? { coupon_code } : {})
+	})
+
+	const coupon = (discount_percent: number) => ({
+		_id: new Types.ObjectId('64b8f0000000000000000003'),
+		code: 'SALE000001',
+		discount_percent,
+		valid_until: new Date(Date.now() + 86_400_000),
+		is_reusable: true
+	})
+
+	const outcome = (service: OrderService, payload: Record<string, unknown>) =>
+		service.create(payload as never).catch((e: unknown) => e)
+
+	it('refuses COD below 200 ₴ with a coded Ukrainian 400, before an order number is spent', async () => {
+		const { service, numbersRepository } = buildService(199.99)
+
+		const error = (await outcome(service, dto(PaymentMethod.COD))) as BadRequestException
+
+		expect(error).toBeInstanceOf(BadRequestException)
+		expect(error.getResponse()).toEqual({
+			statusCode: 400,
+			error: 'Bad Request',
+			code: 'COD_MIN_ORDER_TOTAL',
+			message:
+				'Накладний платіж доступний для замовлень від 200 ₴ — оберіть інший спосіб оплати',
+			min_total: 200
+		})
+		expect(numbersRepository.increment).not.toHaveBeenCalled()
+	})
+
+	it('accepts COD at exactly 200 ₴', async () => {
+		const { service, numbersRepository } = buildService(200)
+
+		await outcome(service, dto(PaymentMethod.COD))
+
+		expect(numbersRepository.increment).toHaveBeenCalled()
+	})
+
+	it('counts the total after the coupon: 250 ₴ with −30 % is 175 ₴ and refused', async () => {
+		const { service, numbersRepository } = buildService(250, coupon(30))
+
+		const error = (await outcome(
+			service,
+			dto(PaymentMethod.COD, 'SALE000001')
+		)) as BadRequestException
+
+		expect(error.getResponse()).toMatchObject({ code: 'COD_MIN_ORDER_TOTAL' })
+		expect(numbersRepository.increment).not.toHaveBeenCalled()
+	})
+
+	it('lets the same small order through with another payment method', async () => {
+		const { service, numbersRepository } = buildService(150)
+
+		await outcome(service, dto(PaymentMethod.IBAN))
+
+		expect(numbersRepository.increment).toHaveBeenCalled()
 	})
 })
 

@@ -147,6 +147,13 @@ function isHydratedOrder(order: OrderDocument | LeanOrder): order is OrderDocume
 	return 'toObject' in order && typeof order.toObject === 'function'
 }
 
+/**
+ * The smallest order total (after the coupon) a buyer may pay by Накладний платіж (owner,
+ * 2026-12-12). Enforced at checkout and on the buyer's own payment-method change; the admin's PATCH is
+ * deliberately exempt — a manager may agree an exception with the buyer by phone.
+ */
+export const COD_MIN_ORDER_TOTAL_UAH = 200
+
 @Injectable()
 export class OrderService {
 	private readonly logger = new Logger(OrderService.name)
@@ -275,6 +282,18 @@ export class OrderService {
 		throw new BadRequestException(
 			`Спосіб оплати «${formatPaymentMethod(paymentMethod)}» доступний лише з доставкою: ${allowed.map(formatDeliveryMethod).join(' або ')}`
 		)
+	}
+
+	/** Накладний платіж is refused for an order below `COD_MIN_ORDER_TOTAL_UAH` (after the coupon). */
+	private validateCodMinimum(paymentMethod: PaymentMethod, totalPrice: number): void {
+		if (paymentMethod !== PaymentMethod.COD || totalPrice >= COD_MIN_ORDER_TOTAL_UAH) return
+		throw new BadRequestException({
+			statusCode: 400,
+			error: 'Bad Request',
+			code: 'COD_MIN_ORDER_TOTAL',
+			message: `Накладний платіж доступний для замовлень від ${COD_MIN_ORDER_TOTAL_UAH} ₴ — оберіть інший спосіб оплати`,
+			min_total: COD_MIN_ORDER_TOTAL_UAH
+		})
 	}
 
 	/**
@@ -623,6 +642,9 @@ export class OrderService {
 			couponIsReusable = coupon.is_reusable
 		}
 
+		// After the coupon, before the number and the coupon's use are spent on a refused order.
+		this.validateCodMinimum(dto.payment_method, total_price)
+
 		const nextOrderSequence = await this.numbersRepository.increment('order')
 		const order_number = this.formatOrderNumber(nextOrderSequence)
 
@@ -861,6 +883,7 @@ export class OrderService {
 		if (!canCustomerChangePaymentMethod(order)) throw locked()
 
 		this.validatePaymentDeliveryCombination(target, order.delivery_method)
+		this.validateCodMinimum(target, order.total_price)
 
 		const nextStatus =
 			resolvePaymentStatusOnPaymentMethodChange(order.payment_status) ?? order.payment_status

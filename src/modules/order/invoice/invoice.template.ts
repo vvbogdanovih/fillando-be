@@ -28,6 +28,8 @@ export interface InvoiceData {
 		name: string
 		sku: string
 		vendor_sku: string | null
+		/** The SKU's Prom card today, for the internal copy's link; null when it has none. */
+		prom_id: string | null
 		price: number
 		quantity: number
 		image: string | null
@@ -54,11 +56,33 @@ export interface InvoiceData {
 	adminComment: string | null
 }
 
+/**
+ * The public Prom page of a card. Prom answers `p<id>.html` with 404 but redirects any slug after
+ * the id to the canonical page, so a fixed one stands in for it.
+ */
+export function promProductUrl(promId: string): string {
+	return `https://prom.ua/ua/p${promId}-tovar.html`
+}
+
+/** Prom ids are digits; anything else is printed as text, never turned into a link. */
+const PROM_ID = /^\d+$/
+
+function promCell(promId: string | null): string {
+	const cell =
+		'border:1px solid #999;padding:6px 8px;text-align:center;vertical-align:middle;white-space:nowrap;'
+	if (!promId) return `<td style="${cell}">—</td>`
+	const id = promId.trim()
+	return PROM_ID.test(id)
+		? `<td style="${cell}"><a href="${promProductUrl(id)}" style="color:#111;">${id}</a></td>`
+		: `<td style="${cell}">${escapeHtml(id)}</td>`
+}
+
 export function invoiceTemplate(
 	data: InvoiceData,
 	audience: InvoiceAudience = InvoiceAudience.INTERNAL
 ): string {
-	// The supplier article is ours alone: the customer copy drops the column, not just its values.
+	// The supplier article and the Prom card are ours alone: the customer copy drops the
+	// columns, not just their values.
 	const showVendorSku = audience === InvoiceAudience.INTERNAL
 
 	const itemRows = data.items
@@ -66,6 +90,7 @@ export function invoiceTemplate(
 			(item, index) => `
 		<tr>
 			<td style="border:1px solid #999;padding:6px 8px;text-align:center;vertical-align:middle;">${index + 1}</td>
+			${showVendorSku ? promCell(item.prom_id) : ''}
 			<td style="border:1px solid #999;padding:4px;text-align:center;vertical-align:middle;">
 				${item.image ? `<img src="${escapeHtml(item.image)}" style="width:44px;height:44px;object-fit:cover;border-radius:4px;display:block;margin:0 auto;" />` : `<div style="width:44px;height:44px;border-radius:4px;background:#eee;margin:0 auto;"></div>`}
 			</td>
@@ -159,13 +184,14 @@ export function invoiceTemplate(
 				<thead>
 					<tr>
 						<th style="${TH}width:5%;text-align:center;">№</th>
+						${showVendorSku ? `<th style="${TH}width:9%;text-align:center;">Prom</th>` : ''}
 						<th style="${TH}width:8%;">Фото</th>
-						<th style="${TH}width:${showVendorSku ? 25 : 36}%;">Назва</th>
+						<th style="${TH}width:${showVendorSku ? 21 : 36}%;">Назва</th>
 						<th style="${TH}width:11%;">SKU</th>
 						${showVendorSku ? `<th style="${TH}width:11%;">Vendor SKU</th>` : ''}
 						<th style="${TH}width:8%;text-align:center;">К-сть</th>
-						<th style="${TH}width:14%;text-align:right;">Ціна</th>
-						<th style="${TH}width:14%;text-align:right;">Сума</th>
+						<th style="${TH}width:${showVendorSku ? 12 : 14}%;text-align:right;">Ціна</th>
+						<th style="${TH}width:${showVendorSku ? 12 : 14}%;text-align:right;">Сума</th>
 					</tr>
 				</thead>
 				<tbody>

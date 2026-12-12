@@ -529,6 +529,29 @@ export class OrderService {
 		}
 	}
 
+	/**
+	 * Today's Prom card of the ordered SKUs, by variant id — read now rather than snapshotted, so
+	 * orders placed before the invoice carried it get the link too, and a re-linked card is current.
+	 */
+	private async currentPromIds(
+		items: readonly { variant_id: unknown }[]
+	): Promise<Map<string, string>> {
+		const ids = [
+			...new Set(
+				items.map(item => String(item.variant_id)).filter(id => Types.ObjectId.isValid(id))
+			)
+		]
+		if (ids.length === 0) return new Map()
+		const variants = (await this.productVariantRepository.findByIds(
+			ids.map(id => new Types.ObjectId(id))
+		)) as unknown as Array<{ _id: Types.ObjectId; prom_id?: string | null }>
+		return new Map(
+			variants
+				.filter(variant => variant.prom_id)
+				.map(variant => [variant._id.toString(), String(variant.prom_id)])
+		)
+	}
+
 	/** Today's stock of the ordered SKUs, by variant id; a SKU gone from the catalogue is absent. */
 	private async currentStock(items: readonly OrderItem[]): Promise<Map<string, number>> {
 		const ids = [
@@ -1540,7 +1563,11 @@ export class OrderService {
 		return discount ? { amount: discount.amount, reason: discount.reason } : null
 	}
 
-	private buildInvoiceData(order: OrderResponse, adminComment?: string): InvoiceData {
+	private async buildInvoiceData(
+		order: OrderResponse,
+		adminComment?: string
+	): Promise<InvoiceData> {
+		const promIds = await this.currentPromIds(order.items)
 		return {
 			orderNumber: order.order_number,
 			createdAt: order.createdAt,
@@ -1556,6 +1583,7 @@ export class OrderService {
 				name: item.name,
 				sku: item.sku,
 				vendor_sku: item.vendor_sku ?? null,
+				prom_id: promIds.get(String(item.variant_id)) ?? null,
 				price: item.price,
 				quantity: item.quantity,
 				image: item.image ?? null
@@ -1584,7 +1612,7 @@ export class OrderService {
 		audience: InvoiceAudience = InvoiceAudience.INTERNAL
 	): Promise<{ buffer: Buffer; orderNumber: string }> {
 		const order = await this.findById(id)
-		const html = invoiceTemplate(this.buildInvoiceData(order, adminComment), audience)
+		const html = invoiceTemplate(await this.buildInvoiceData(order, adminComment), audience)
 		const buffer = await this.invoicePdfProvider.generatePdf(html)
 		return { buffer, orderNumber: order.order_number }
 	}
@@ -1596,7 +1624,7 @@ export class OrderService {
 		attachments?: { filename: string; content: string }[]
 	) {
 		const order = await this.findById(id)
-		const html = invoiceTemplate(this.buildInvoiceData(order, adminComment))
+		const html = invoiceTemplate(await this.buildInvoiceData(order, adminComment))
 		const subject = `Замовлення ${order.order_number}`
 
 		const emailAttachments = attachments?.map(a => ({

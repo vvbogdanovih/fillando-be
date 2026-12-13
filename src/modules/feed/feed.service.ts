@@ -20,6 +20,7 @@ import {
 	buildItem,
 	FEED_XML_TAIL,
 	feedXmlHead,
+	rootSlugsOf,
 	SALES_WINDOW_DAYS
 } from './google-shopping-feed.builder'
 import type {
@@ -266,12 +267,15 @@ export class FeedService {
 		try {
 			const catalogStamp = await this.catalogPolicy.beginRead(this.adapted)
 			const since = new Date(Date.now() - SALES_WINDOW_DAYS * 24 * 60 * 60 * 1000)
-			const [allLandings, unitsSold, publicCategories] = await Promise.all([
+			const [allLandings, unitsSold, publicCategories, tree] = await Promise.all([
 				this.landingRepository.findActive(),
 				this.orderRepository.countSoldByVariantSince(since),
 				// Visibility and contract only; the definitions are read per row batch (Plan-0010 D06).
-				this.publicCategories?.productCategories() ?? Promise.resolve(null)
+				this.publicCategories?.productCategories() ?? Promise.resolve(null),
+				// Groups included: the root a category sits under is `custom_label_0`.
+				this.publicCategories?.findVisibleTree() ?? Promise.resolve(null)
 			])
+			const rootSlugs = tree ? rootSlugsOf(tree) : null
 			// Adapted: a SKU is exported only under a public category; landings only under a
 			// public v1 category, or a public v2 one when the landing has typed pins.
 			const visible = publicCategories
@@ -400,6 +404,7 @@ export class FeedService {
 					frontendUrl,
 					productType: typed.product_type,
 					inGroup: grouped.has(row.product_id),
+					rootSlug: row.category ? rootSlugs?.get(row.category.id) : undefined,
 					unitsSold: unitsSold.get(row.id) ?? 0,
 					now: generatedAt
 				})

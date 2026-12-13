@@ -85,6 +85,46 @@ export const typeFamilyLabel = (
 	return 'basic'
 }
 
+/** The root category whose products are segmented by {@link typeFamilyLabel}. Slugs are stable. */
+export const FILAMENT_ROOT_SLUG = 'filament'
+
+/**
+ * `custom_label_0`: the filament type family under the filament root, the root category's slug
+ * everywhere else («elektryka», «avto»…). The shop sells far more than filament now (owner,
+ * 13.12.2026), and every other product fell into `basic`, so Ads could not give a direction of
+ * the assortment its own budget. The slug, not the name: a listing group keyed on the label value
+ * must not lose its products when a category is renamed. Without a known root (no public tree)
+ * the label stays the type family.
+ */
+export const segmentLabel = (
+	rootSlug: string | undefined,
+	attributes: FeedAttribute[],
+	materialFallback: string | null
+): string =>
+	rootSlug && rootSlug !== FILAMENT_ROOT_SLUG
+		? rootSlug
+		: typeFamilyLabel(attributes, materialFallback)
+
+/** Every node's root slug, by id — the top of the tree each category sits under. */
+export const rootSlugsOf = (
+	nodes: Iterable<{ _id: string; parent_id: string | null; slug: string }>
+): Map<string, string> => {
+	const byId = new Map<string, { parent_id: string | null; slug: string }>()
+	for (const node of nodes) byId.set(String(node._id), node)
+	const roots = new Map<string, string>()
+	for (const [id, start] of byId) {
+		let node = start
+		// Bounded by the node count: a cycle in corrupt data cannot hang the feed.
+		for (let hops = 0; node.parent_id !== null && hops < byId.size; hops++) {
+			const parent = byId.get(String(node.parent_id))
+			if (!parent) break
+			node = parent
+		}
+		roots.set(id, node.slug)
+	}
+	return roots
+}
+
 /** Stock depth for campaign segmentation — what replaced the margin label (TD-0006 §5.3). */
 export const stockDepthLabel = (stock: number): 'deep' | 'low' | 'out' =>
 	stock > 10 ? 'deep' : stock > 0 ? 'low' : 'out'
@@ -213,6 +253,8 @@ export interface BuildItemContext {
 	 * variants, so the ID comes back by itself once a second colour is added.
 	 */
 	inGroup: boolean
+	/** Slug of the root category the SKU's category sits under — `custom_label_0` ({@link segmentLabel}). */
+	rootSlug?: string
 	/** Units of this variant sold in the trailing window; omitted → 0 → `standard`. */
 	unitsSold?: number
 	/** The generation instant — decides which promotions are on (TD-0012); omitted → now. */
@@ -358,7 +400,7 @@ export const buildItem = (row: FeedRawRow, ctx: BuildItemContext): BuiltItem => 
 		)
 	}
 	lines.push(
-		tag('g:custom_label_0', typeFamilyLabel(attributes, material)),
+		tag('g:custom_label_0', segmentLabel(ctx.rootSlug, attributes, material)),
 		tag('g:custom_label_1', brand),
 		tag('g:custom_label_2', stockDepthLabel(row.stock ?? 0)),
 		// The band is for bidding by what the shopper pays, so it follows the sale price.

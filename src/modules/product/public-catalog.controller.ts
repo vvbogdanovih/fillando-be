@@ -117,7 +117,7 @@ export class PublicCatalogController {
 		required: false,
 		type: String,
 		description:
-			'Strict JSON, at most 16 KiB: attributes, category_ids (≤100), brand_ids (≤100), price {min,max}, in_stock, product_ids (≤24 — a curated storefront collection: SKUs of these products only), on_sale (true only — SKUs on a live promotion, for the catalogue hub «Акції» strip). color_families (≤100, dictionary families) only in a product category with a colour-semantic axis. Unknown keys, repeated scalar parameters, invalid types and filters outside scope are rejected.'
+			'Strict JSON, at most 16 KiB: attributes, category_ids (≤100), brand_ids (≤100), price {min,max}, in_stock, product_ids (≤24 — a curated storefront collection: SKUs of these products only), on_sale (true only — SKUs on a live promotion: the catalogue hub «Акції» strip and the «Акції» tick of a listing, counted in facets.on_sale). color_families (≤100, dictionary families) only in a product category with a colour-semantic axis. Unknown keys, repeated scalar parameters, invalid types and filters outside scope are rejected.'
 	})
 	@ApiOkResponse({ type: PublicCatalogResponseDto })
 	@ApiBadRequestResponse({ description: 'Invalid filters, query or scope' })

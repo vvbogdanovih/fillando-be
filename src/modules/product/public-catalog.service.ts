@@ -114,6 +114,8 @@ type ListingStats = {
 	categories: { _id: mongo.ObjectId; count: number }[]
 	brands: { _id: mongo.ObjectId; label: string; count: number }[]
 	stock: { _id: boolean; count: number }[]
+	/** SKUs on a live promotion; absent from a strip's counts and older cache entries. */
+	on_sale?: { count: number }[]
 	promo_ends: { ms: number }[]
 }
 
@@ -388,6 +390,13 @@ export class PublicCatalogService {
 				...match('stock'),
 				{ $group: { _id: { $gt: ['$stock', 0] }, count: { $sum: 1 } } }
 			],
+			// The «Акції» tick's count, self-excluding like the stock one: SKUs on a live
+			// promotion under every other filter (the same rule as the `on_sale` filter, TD-0012).
+			on_sale: [
+				...match('promo'),
+				{ $match: { $expr: { $ne: [salePriceExpr(), null] } } },
+				{ $count: 'count' }
+			],
 			...(colorAxis
 				? {
 						// Every family of the scope, so a ticked swatch never disappears, and the
@@ -475,6 +484,7 @@ export class PublicCatalogService {
 			categories: { _id: mongo.ObjectId; count: number }[]
 			brands: { _id: mongo.ObjectId; label: string; count: number }[]
 			stock: { _id: boolean; count: number }[]
+			on_sale?: { count: number }[]
 			[key: string]: unknown
 		}
 		// The whole catalogue and groups (variant-only, no curated list): totals and facets cached
@@ -585,6 +595,7 @@ export class PublicCatalogService {
 					true: data.stock.find(row => row._id)?.count ?? 0,
 					false: data.stock.find(row => !row._id)?.count ?? 0
 				},
+				on_sale: data.on_sale?.[0]?.count ?? 0,
 				colors: colorAxis ? colorFacet(data.colors_all, data.colors) : []
 			}
 		}
@@ -1162,7 +1173,8 @@ export class PublicCatalogService {
 			price: stats.price,
 			categories: stats.categories,
 			brands: stats.brands,
-			stock: stats.stock
+			stock: stats.stock,
+			on_sale: stats.on_sale
 		}
 	}
 

@@ -1278,9 +1278,15 @@ promotion gives a saving right now — the same `salePriceExpr` the response's `
 an ended promotion or a percent that rounds to no saving is not «on sale» (TD-0012). It is one more
 listing condition (key `promo`), expressed on the stored fields, so it also holds for the split
 listing's index walk, which reads SKUs before `_price` exists. The storefront's catalogue hub
-(`/catalog`, groups) fetches it for its «Акції» strip; it is not a visitor URL parameter, and a typed
-landing cannot pin it (`LANDING_FILTERS_INVALID`).
-`public-catalog.int-spec.ts` pins a category and the whole catalogue.
+(`/catalog`) fetches it for its «Акції» strip, and a listing — a group or a product category — offers it
+as the «Акції» tick (`on_sale=1` in the storefront's address, 2026-12-13); a typed landing cannot pin it
+(`LANDING_FILTERS_INVALID`).
+
+`facets.on_sale` (2026-12-13) is the tick's count: SKUs on a live promotion under every other active
+filter, its own excluded — the self-excluding rule of `in_stock`. It is counted in the listing's
+`$facet` and in the split listing's cached stats (a strip's plain counts leave it out: 0), so a group or
+the whole catalogue answers it without the product join.
+`public-catalog.int-spec.ts` pins the filter in a category and the whole catalogue, and the count.
 
 ## Audit 11.11.2026 (local, before the push to `dev`)
 

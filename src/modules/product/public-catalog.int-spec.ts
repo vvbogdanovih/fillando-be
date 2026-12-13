@@ -209,7 +209,12 @@ it('lists only SKUs on a live promotion with on_sale, in a category and the whol
 		{ $set: { promo_percent: 30, promo_ends_at: new Date('2000-01-01') } }
 	)
 	await variants.updateOne({ _id: id(20) }, { $set: { promo_percent: 0.4, promo_ends_at: null } })
+	// The «Акції» tick counts live promotions under every other filter, its own excluded.
+	expect((await service.read(query({}))).facets.on_sale).toBe(1)
+	expect((await service.read({})).facets.on_sale).toBe(1)
+	expect((await service.read(query({ in_stock: false }))).facets.on_sale).toBe(0)
 	const inCategory = await service.read(query({ on_sale: true }))
+	expect(inCategory.facets.on_sale).toBe(1)
 	expect(inCategory.items.map(row => String(row.id))).toEqual([String(id(22))])
 	expect(inCategory.items[0]).toMatchObject({ price: 300, sale_price: 150 })
 	const whole = await service.read({ filters: JSON.stringify({ on_sale: true }) })

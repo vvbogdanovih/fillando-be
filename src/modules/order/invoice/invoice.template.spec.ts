@@ -5,7 +5,7 @@ import {
 	PaymentMethod,
 	PaymentStatus
 } from 'src/common/types/enums'
-import { invoiceTemplate, type InvoiceData } from './invoice.template'
+import { invoiceTemplate, promProductUrl, type InvoiceData } from './invoice.template'
 
 const DATA: InvoiceData = {
 	orderNumber: 'FL-260901',
@@ -19,6 +19,7 @@ const DATA: InvoiceData = {
 			name: 'Kingroon PETG — Чорний (Black)',
 			sku: 'FL-000253',
 			vendor_sku: 'KR-PETG-BLK-SECRET',
+			prom_id: '3224035630',
 			price: 459,
 			quantity: 2,
 			image: null
@@ -42,10 +43,34 @@ describe('invoiceTemplate — audience', () => {
 		expect(html).toContain('Коментар адміністратора')
 	})
 
+	it('links the SKU’s Prom card on the internal copy, between № and the photo', () => {
+		const html = invoiceTemplate(DATA)
+		expect(html).toContain(`<a href="${promProductUrl('3224035630')}"`)
+		expect(html).toContain('https://prom.ua/ua/p3224035630-tovar.html')
+		const head = html.slice(html.indexOf('<thead>'), html.indexOf('</thead>'))
+		expect(head.indexOf('№')).toBeLessThan(head.indexOf('Prom'))
+		expect(head.indexOf('Prom')).toBeLessThan(head.indexOf('Фото'))
+		const table = html.slice(html.indexOf('<thead>'), html.indexOf('</tbody>'))
+		expect(table.match(/<th /g)?.length).toBe(9)
+		expect(table.slice(table.indexOf('<tbody>')).match(/<td /g)?.length).toBe(9)
+	})
+
+	it('prints a dash for a SKU without a Prom card, and never links a non-numeric id', () => {
+		const none = invoiceTemplate({ ...DATA, items: [{ ...DATA.items[0], prom_id: null }] })
+		expect(none).not.toContain('prom.ua')
+		const odd = invoiceTemplate({
+			...DATA,
+			items: [{ ...DATA.items[0], prom_id: '"><script>alert(1)</script>' }]
+		})
+		expect(odd).not.toContain('prom.ua')
+		expect(odd).not.toContain('<script>')
+	})
+
 	it('drops the supplier article column from the customer copy', () => {
 		const html = invoiceTemplate(DATA, InvoiceAudience.CUSTOMER)
 		expect(html).not.toContain('Vendor SKU')
 		expect(html).not.toContain('KR-PETG-BLK-SECRET')
+		expect(html).not.toContain('prom.ua')
 		// Everything the buyer does need stays.
 		expect(html).toContain('FL-000253')
 		expect(html).toContain('Kingroon PETG — Чорний (Black)')
@@ -98,7 +123,9 @@ describe('invoiceTemplate — buyer-typed text is escaped', () => {
 	] as [string, Partial<InvoiceData>][])('%s', (_, overrides) => {
 		const html = invoiceTemplate({ ...DATA, ...overrides })
 		expect(html).not.toContain('<img src=x')
-		expect(html).not.toContain('<a href=')
+		// The only link is the internal copy's own Prom card; the buyer's text never becomes one.
+		expect(html).not.toContain('<a href="https://evil.example"')
+		expect(html.match(/<a href=/g)?.length).toBe(1)
 		expect(html).toContain(
 			'&lt;a href=&quot;https://evil.example&quot;&gt;Оплатити тут&lt;/a&gt;'
 		)

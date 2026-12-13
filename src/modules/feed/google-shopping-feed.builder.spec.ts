@@ -10,7 +10,9 @@ import {
 	isAttrValueEmpty,
 	priceBandLabel,
 	productHighlights,
+	rootSlugsOf,
 	salesVelocityLabel,
+	segmentLabel,
 	stockDepthLabel,
 	typeFamilyLabel,
 	xmlEscape
@@ -442,6 +444,52 @@ describe('typeFamilyLabel', () => {
 	})
 })
 
+describe('segmentLabel', () => {
+	const silk = [
+		{ k: 'polymer', l: 'polymer', v: 'PLA' },
+		{ k: 'finish', l: 'finish', v: 'Silk' }
+	]
+
+	it('is the type family under the filament root and without a known root', () => {
+		expect(segmentLabel('filament', silk, null)).toBe('decorative')
+		expect(segmentLabel(undefined, silk, null)).toBe('decorative')
+	})
+
+	it("is the root category's slug everywhere else (owner, 13.12.2026)", () => {
+		expect(segmentLabel('elektryka', silk, null)).toBe('elektryka')
+		expect(segmentLabel('avto', [], null)).toBe('avto')
+	})
+})
+
+describe('rootSlugsOf', () => {
+	const node = (_id: string, parent_id: string | null, slug: string) => ({ _id, parent_id, slug })
+
+	it('maps every node to the slug at the top of its path', () => {
+		const roots = rootSlugsOf([
+			node('1', null, 'filament'),
+			node('2', null, 'elektryka'),
+			node('3', '2', 'bms'),
+			node('4', '3', 'bms-boards')
+		])
+		expect(Object.fromEntries(roots)).toEqual({
+			'1': 'filament',
+			'2': 'elektryka',
+			'3': 'elektryka',
+			'4': 'elektryka'
+		})
+	})
+
+	it('stops at a parent outside the tree and survives a cycle', () => {
+		const roots = rootSlugsOf([
+			node('1', 'hidden', 'orphan'),
+			node('2', '3', 'a'),
+			node('3', '2', 'b')
+		])
+		expect(roots.get('1')).toBe('orphan')
+		expect(['a', 'b']).toContain(roots.get('2'))
+	})
+})
+
 describe('buildFeedXml', () => {
 	it('wraps items in an RSS 2.0 channel with the Google namespace', () => {
 		const xml = buildFeedXml(['<item>\n  <g:id>x</g:id>\n</item>'], {
@@ -576,6 +624,9 @@ describe('v2 rows (Plan-0010 B10)', () => {
 		expect(xml).toContain('<g:product_highlight>Напруга: 400 В</g:product_highlight>')
 		expect(xml).toContain('<g:google_product_category>500000</g:google_product_category>')
 		expect(xml).toContain('<g:custom_label_0>basic</g:custom_label_0>')
+		expect(xmlOf(buildItem(avr(), { ...CTX, rootSlug: 'elektryka' }))).toContain(
+			'<g:custom_label_0>elektryka</g:custom_label_0>'
+		)
 		expect(xml).toContain('<g:custom_label_1>Bemko</g:custom_label_1>')
 		expect(xml).toContain('<g:size>63 А</g:size>')
 		expect(xml).not.toContain('<g:color>')

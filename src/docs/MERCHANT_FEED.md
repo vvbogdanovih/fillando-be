@@ -65,7 +65,7 @@ generation is running.
 | `g:material`                               | v2: only the characteristic marked `semantic: material` (the migration marks filament's `polymer`); v1: `materialOf()` (`polymer`, else `pickAttr(MATERIAL_PATTERNS)`) — the same function gives the product page's JSON-LD `material` (`semantic_values`), so page and feed agree                     |
 | `g:shipping_weight`                        | `"{weight_g / 1000} kg"`; omitted (+ warning) when null                                                                                                                                                                                          |
 | `g:product_highlight`                      | v2: the characteristics the product page's table shows, in its order, `«{label}: {value} {unit}»`, without the brand and the colour (fields of their own); v1 (until migrated): one bullet per stored spec dimension — diameter, weight, `polymer`, `finish`, `reinforcement`, `series`, `spool_included`; brand, colour and the legacy «Матеріал» are left out because each has a field of its own |
-| `g:custom_label_0..3`                      | type family (see below) · manufacturer · stock depth (`deep` >10 / `low` 1–10 / `out` 0) · price band (`budget` <500 / `mid` ≤1500 / `premium`) — of the price the shopper pays, i.e. the sale price while a promo is on                        |
+| `g:custom_label_0..3`                      | segment (see below) · manufacturer · stock depth (`deep` >10 / `low` 1–10 / `out` 0) · price band (`budget` <500 / `mid` ≤1500 / `premium`) — of the price the shopper pays, i.e. the sale price while a promo is on                        |
 | `g:custom_label_4`                         | sales velocity from PAID orders of the last 90 days (`OrderRepository.countSoldByVariantSince`): `bestseller` ≥10 units · `popular` ≥3 · `standard`                                                                                              |
 
 ### Title
@@ -81,7 +81,18 @@ The composed title of 22.09.2026 (`{Категорія} {тип} {бренд} {�
 `buildTitle`) is removed: it was a filament rule applied to every category. Changing the rule changes
 every item title at once, and Merchant re-reviews them (hours to ~3 days).
 
-### Type family — `custom_label_0`
+### Segment — `custom_label_0`
+
+The label splits the assortment into the parts a campaign can budget separately:
+
+- **Outside filament** — the slug of the root category the SKU's category sits under
+  (`elektryka`, `avto`, `tovary-dlia-domu`, …; owner, 13.12.2026). The slug, not the name, so a
+  listing group keyed on it survives a category rename. Computed by `rootSlugsOf` over the public
+  tree (`findVisibleTree()`, groups included) and `segmentLabel` in the builder.
+- **Under the `filament` root** (`FILAMENT_ROOT_SLUG`), and wherever no root is known — the type
+  family below.
+
+#### Type family
 
 `basic` · `decorative` · `engineering` · `flex`, read from the TD-0002 dimensions rather than
 from the product name:

@@ -24,7 +24,12 @@ import { adaptFeedRow } from './feed-typed-adapter'
 import { FeedController } from './feed.controller'
 import { FeedService, feedXmlOf } from './feed.service'
 import type { FeedExclusion, FeedRawRow, FeedWarningCode } from './feed.types'
-import { buildFeedXml, buildItem, SALES_WINDOW_DAYS } from './google-shopping-feed.builder'
+import {
+	buildFeedXml,
+	buildItem,
+	rootSlugsOf,
+	SALES_WINDOW_DAYS
+} from './google-shopping-feed.builder'
 import { resolveProductType, type LandingForProductType } from './product-type.resolver'
 
 /**
@@ -143,15 +148,17 @@ let variantModel: mongoose.Model<ProductVariant>
  */
 async function formerFeed(reader: FormerCategoryPublicReadService, generatedAt: Date) {
 	const since = new Date(Date.now() - SALES_WINDOW_DAYS * 24 * 60 * 60 * 1000)
-	const [allRows, allLandings, unitsSold, publicCategories] = await Promise.all([
+	const [allRows, allLandings, unitsSold, publicCategories, tree] = await Promise.all([
 		variantModel
 			.aggregate<FeedVariantRow>(FORMER_PIPELINE as never)
 			.allowDiskUse(true)
 			.exec(),
 		landingRepo.findActive(),
 		orders.countSoldByVariantSince(since),
-		reader.findAll()
+		reader.findAll(),
+		reader.findVisibleTree()
 	])
+	const rootSlugs = rootSlugsOf(tree)
 	const visible = publicCategories
 		? new Map(publicCategories.map(category => [category._id, category]))
 		: null
@@ -202,6 +209,7 @@ async function formerFeed(reader: FormerCategoryPublicReadService, generatedAt: 
 			frontendUrl,
 			productType: typed.product_type,
 			inGroup: (variantsOf.get(row.product_id) ?? 0) > 1,
+			rootSlug: row.category ? rootSlugs.get(row.category.id) : undefined,
 			unitsSold: unitsSold.get(row.id) ?? 0,
 			now: generatedAt
 		})
@@ -676,6 +684,11 @@ describe('streamed feed = former feed (public categories, v1 and v2)', () => {
 		expect(former.xml).toContain('<g:custom_label_4>popular</g:custom_label_4>')
 		expect(former.xml).toContain('АВР &gt; АВР 63 А')
 		expect(former.xml).toContain('<g:size>63 А</g:size>')
+		// custom_label_0: the root's slug outside filament, the type family under it (13.12.2026).
+		expect(former.xml).toContain('<g:custom_label_0>electric</g:custom_label_0>')
+		expect(former.xml).toMatch(
+			/<g:custom_label_0>(basic|decorative|engineering|flex)<\/g:custom_label_0>/
+		)
 		expect(former.xml).toContain('<g:brand>Тепло</g:brand>')
 		expect(former.xml).not.toContain('Прихований товар')
 	})

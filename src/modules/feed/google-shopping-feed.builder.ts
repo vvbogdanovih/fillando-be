@@ -88,13 +88,16 @@ export const typeFamilyLabel = (
 /** The root category whose products are segmented by {@link typeFamilyLabel}. Slugs are stable. */
 export const FILAMENT_ROOT_SLUG = 'filament'
 
+/** Prefix of the filament segments, so they read as filament next to the other roots in Ads. */
+export const FILAMENT_SEGMENT_PREFIX = 'filament-'
+
 /**
- * `custom_label_0`: the filament type family under the filament root, the root category's slug
- * everywhere else («elektryka», «avto»…). The shop sells far more than filament now (owner,
- * 13.12.2026), and every other product fell into `basic`, so Ads could not give a direction of
- * the assortment its own budget. The slug, not the name: a listing group keyed on the label value
- * must not lose its products when a category is renamed. Without a known root (no public tree)
- * the label stays the type family.
+ * `custom_label_0`: the filament type family under the filament root (`filament-basic`,
+ * `filament-decorative`…), the root category's slug everywhere else («elektryka», «avto»…). The
+ * shop sells far more than filament now (owner, 13.12.2026), and every other product fell into
+ * `basic`, so Ads could not give a direction of the assortment its own budget. The slug, not the
+ * name: a listing group keyed on the label value must not lose its products when a category is
+ * renamed. Without a known root (no public tree) the label is the prefixed type family.
  */
 export const segmentLabel = (
 	rootSlug: string | undefined,
@@ -103,7 +106,7 @@ export const segmentLabel = (
 ): string =>
 	rootSlug && rootSlug !== FILAMENT_ROOT_SLUG
 		? rootSlug
-		: typeFamilyLabel(attributes, materialFallback)
+		: `${FILAMENT_SEGMENT_PREFIX}${typeFamilyLabel(attributes, materialFallback)}`
 
 /** Every node's root slug, by id — the top of the tree each category sits under. */
 export const rootSlugsOf = (

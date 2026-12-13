@@ -687,7 +687,7 @@ describe('streamed feed = former feed (public categories, v1 and v2)', () => {
 		// custom_label_0: the root's slug outside filament, the type family under it (13.12.2026).
 		expect(former.xml).toContain('<g:custom_label_0>electric</g:custom_label_0>')
 		expect(former.xml).toMatch(
-			/<g:custom_label_0>(basic|decorative|engineering|flex)<\/g:custom_label_0>/
+			/<g:custom_label_0>filament-(basic|decorative|engineering|flex)<\/g:custom_label_0>/
 		)
 		expect(former.xml).toContain('<g:brand>Тепло</g:brand>')
 		expect(former.xml).not.toContain('Прихований товар')

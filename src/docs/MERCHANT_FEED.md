@@ -90,7 +90,8 @@ The label splits the assortment into the parts a campaign can budget separately:
   listing group keyed on it survives a category rename. Computed by `rootSlugsOf` over the public
   tree (`findVisibleTree()`, groups included) and `segmentLabel` in the builder.
 - **Under the `filament` root** (`FILAMENT_ROOT_SLUG`), and wherever no root is known — the type
-  family below.
+  family below with the `filament-` prefix (`filament-basic`, `filament-decorative`,
+  `filament-engineering`, `filament-flex`), so the four read as filament next to the other roots.
 
 #### Type family
 

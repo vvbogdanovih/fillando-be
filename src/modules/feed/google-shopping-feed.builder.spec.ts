@@ -176,7 +176,7 @@ describe('buildItem', () => {
 		expect(xml).toContain('<g:product_highlight>Діаметр: 1.75 мм</g:product_highlight>')
 		expect(xml).toContain('<g:product_highlight>Вага філаменту: 1 кг</g:product_highlight>')
 		expect(xml).toContain('<g:product_highlight>Ефект поверхні: Silk</g:product_highlight>')
-		expect(xml).toContain('<g:custom_label_0>decorative</g:custom_label_0>')
+		expect(xml).toContain('<g:custom_label_0>filament-decorative</g:custom_label_0>')
 		expect(xml).toContain('<g:custom_label_1>Sunlu</g:custom_label_1>')
 		expect(xml).toContain('<g:custom_label_2>low</g:custom_label_2>')
 		expect(xml).toContain('<g:custom_label_3>mid</g:custom_label_3>')
@@ -451,8 +451,9 @@ describe('segmentLabel', () => {
 	]
 
 	it('is the type family under the filament root and without a known root', () => {
-		expect(segmentLabel('filament', silk, null)).toBe('decorative')
-		expect(segmentLabel(undefined, silk, null)).toBe('decorative')
+		expect(segmentLabel('filament', silk, null)).toBe('filament-decorative')
+		expect(segmentLabel(undefined, silk, null)).toBe('filament-decorative')
+		expect(segmentLabel('filament', [], 'TPU')).toBe('filament-flex')
 	})
 
 	it("is the root category's slug everywhere else (owner, 13.12.2026)", () => {
@@ -623,7 +624,7 @@ describe('v2 rows (Plan-0010 B10)', () => {
 		expect(xml).toContain('<g:product_highlight>Полюси: Чотири</g:product_highlight>')
 		expect(xml).toContain('<g:product_highlight>Напруга: 400 В</g:product_highlight>')
 		expect(xml).toContain('<g:google_product_category>500000</g:google_product_category>')
-		expect(xml).toContain('<g:custom_label_0>basic</g:custom_label_0>')
+		expect(xml).toContain('<g:custom_label_0>filament-basic</g:custom_label_0>')
 		expect(xmlOf(buildItem(avr(), { ...CTX, rootSlug: 'elektryka' }))).toContain(
 			'<g:custom_label_0>elektryka</g:custom_label_0>'
 		)
@@ -653,7 +654,7 @@ describe('v2 rows (Plan-0010 B10)', () => {
 		const filament = xmlOf(buildItem(row(), CTX))
 		expect(filament).toContain('<g:brand>Sunlu</g:brand>')
 		expect(filament).toContain('<g:material>PLA</g:material>')
-		expect(filament).toContain('<g:custom_label_0>decorative</g:custom_label_0>')
+		expect(filament).toContain('<g:custom_label_0>filament-decorative</g:custom_label_0>')
 		expect(filament).not.toContain('<g:size>')
 	})
 })

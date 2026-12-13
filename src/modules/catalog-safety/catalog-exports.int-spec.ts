@@ -363,8 +363,9 @@ describe('typed feed adapter (TD-0013)', () => {
 		const typedItem = xml.slice(xml.indexOf('FL-000305'))
 		const item = typedItem.slice(0, typedItem.indexOf('</item>'))
 		expect(item).toContain('<g:size>63 А</g:size>')
-		// No per-category labels (owner, 04.11.2026): every label is the computed one.
-		expect(item).toContain('<g:custom_label_0>basic</g:custom_label_0>')
+		// No per-category labels (owner, 04.11.2026): every label is the computed one — outside
+		// filament, the root category's slug (owner, 13.12.2026); АВР is a root here.
+		expect(item).toContain('<g:custom_label_0>avr</g:custom_label_0>')
 	})
 	it('excludes a typed SKU without a brand entity instead of inventing one', async () => {
 		const [legacy, typed] = (await rows()) as FeedRawRow[]

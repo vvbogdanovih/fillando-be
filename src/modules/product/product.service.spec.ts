@@ -90,6 +90,17 @@ describe('ProductService.getVariantBySlug — manufacturer', () => {
 		expect(result.product.name).toBe('Sunlu PLA Silk')
 	})
 
+	it('emits manufacturer: null for the «OEM» placeholder — it is not a brand (2026-12-14)', async () => {
+		const { service, productVariantRepository } = buildService()
+		productVariantRepository.findVariantWithProduct.mockResolvedValue(
+			page([{ k: 'vyrobnyk', l: 'Виробник', v: 'ЕОМ' }])
+		)
+
+		const result = await service.getVariantBySlug('some-slug')
+
+		expect(result.product.manufacturer).toBeNull()
+	})
+
 	it('emits manufacturer: null when the attribute is absent — no shop-name fallback', async () => {
 		const { service, productVariantRepository } = buildService()
 		productVariantRepository.findVariantWithProduct.mockResolvedValue(

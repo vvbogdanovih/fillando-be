@@ -47,6 +47,16 @@ export function getMarkupAmount(vendorPrice: number): number {
 	return MARKUP_TIERS.find(tier => vendorPrice <= tier.upTo)?.markup ?? TOP_TIER_MARKUP
 }
 
+/** Approximate the historical Prom price. A price in a tier gap cannot be inverted. */
+export function estimatePromPrice(shopPrice: number): number | null {
+	const markup =
+		MARKUP_TIERS.find(tier => shopPrice <= tier.upTo + tier.markup)?.markup ?? TOP_TIER_MARKUP
+	const candidate = shopPrice - markup
+	return Number.isFinite(candidate) && candidate > 0 && getMarkupAmount(candidate) === markup
+		? candidate
+		: null
+}
+
 /**
  * Prom is a Ukrainian marketplace and its discount windows are plain `DD.MM.YYYY` days in Kyiv
  * time, with no zone attached. Comparing them against a server-local instant is what broke this

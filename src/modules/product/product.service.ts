@@ -19,6 +19,7 @@ import { ProductRepository } from 'src/database/mongoose/repositories/product.re
 import { ProductVariantRepository } from 'src/database/mongoose/repositories/product-variant.repository'
 import { NumbersRepository } from 'src/database/mongoose/repositories/numbers.repository'
 import { generateAttrKey, generateSlug } from 'src/common/utils/attribute.utils'
+import { publicBrand } from 'src/common/utils/brand.utils'
 import { sanitizeRichText } from 'src/common/utils/html.utils'
 import { CreateProductDto } from './dto/create-product.dto'
 import { UpdateProductDto } from './dto/update-product.dto'
@@ -492,7 +493,8 @@ export class ProductService {
 				description: result.product.description,
 				variant_type: result.product.variant_type,
 				attributes: toPublicAttributes(attributes, category?.required_attributes),
-				manufacturer: pickAttr(attributes, MANUFACTURER_PATTERNS)
+				// «OEM» marks a product with no brand (owner, 2026-12-14): no schema.org Brand for it.
+				manufacturer: publicBrand(pickAttr(attributes, MANUFACTURER_PATTERNS))
 			}
 		}
 	}

@@ -1,3 +1,4 @@
+import { isUnbrandedPlaceholder } from 'src/common/utils/brand.utils'
 import { sanitizePlainText } from 'src/common/utils/html.utils'
 import {
 	DIAMETER_PATTERNS,
@@ -322,6 +323,10 @@ export const buildItem = (row: FeedRawRow, ctx: BuildItemContext): BuiltItem => 
 		? (row.semantic?.brand ?? null)
 		: pickAttr(attributes, MANUFACTURER_PATTERNS)
 	if (!brand) return { ok: false, reason: 'missing_brand' }
+	// «OEM» is the shop's mark for a product without a brand (owner, 2026-12-14): the item stays
+	// in the feed with no `g:brand` — Google's rule for unbranded goods, with identifier_exists
+	// false — while `custom_label_1` keeps «OEM» so campaigns can still split these items out.
+	const unbranded = isUnbrandedPlaceholder(brand)
 
 	const warnings: FeedWarningCode[] = []
 	const description = descriptionText(row.product.description_html)
@@ -382,7 +387,7 @@ export const buildItem = (row: FeedRawRow, ctx: BuildItemContext): BuiltItem => 
 					)
 				]
 			: []),
-		tag('g:brand', brand),
+		...(unbranded ? [] : [tag('g:brand', brand)]),
 		tag('g:condition', 'new'),
 		tag('g:identifier_exists', 'false'),
 		tag('g:product_type', ctx.productType)

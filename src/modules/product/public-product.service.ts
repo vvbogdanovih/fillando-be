@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/mongoose'
 import { Connection, mongo } from 'mongoose'
+import { publicBrand } from 'src/common/utils/brand.utils'
 import { ProductVariantRepository } from 'src/database/mongoose/repositories/product-variant.repository'
 import { CategoryPublicReadService } from '../category/category-public-read.service'
 import { ProductService } from './product.service'
@@ -111,9 +112,11 @@ export class PublicProductService {
 				attributes: specs,
 				// A linked brand entity first; otherwise the characteristic marked `brand` — never a
 				// label match (owner, 2026-11-05). Never the vendor, which is the supplier.
-				manufacturer:
+				// «OEM» marks a product with no brand (owner, 2026-12-14): no schema.org Brand for it.
+				manufacturer: publicBrand(
 					(await this.brandName(typed.brand_id)) ??
-					semanticValue(typedFor(result.variant.id), 'brand')
+						semanticValue(typedFor(result.variant.id), 'brand')
+				)
 			},
 			category_slug: category.slug,
 			category_name: category.name,

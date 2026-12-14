@@ -650,6 +650,29 @@ describe('v2 rows (Plan-0010 B10)', () => {
 		expect(marked).toContain('<g:material>Сталь</g:material>')
 	})
 
+	it('sends an «OEM» item without g:brand, keeping it and its label (owner, 2026-12-14)', () => {
+		// «OEM» is the shop's mark for a product without a brand: Google wants no brand at all for
+		// such goods, never a placeholder. The item stays, identifier_exists stays false.
+		for (const placeholder of ['OEM', 'ЕОМ', 'оем']) {
+			const built = buildItem(
+				{ ...avr(), semantic: { size: '63 А', material: null, brand: placeholder } },
+				CTX
+			)
+			expect(built.ok).toBe(true)
+			const xml = xmlOf(built)
+			expect(xml).not.toContain('<g:brand>')
+			expect(xml).toContain('<g:identifier_exists>false</g:identifier_exists>')
+			expect(xml).toContain(`<g:custom_label_1>${placeholder}</g:custom_label_1>`)
+		}
+		// An empty brand is still a missing brand, not an unbranded item.
+		expect(
+			buildItem({ ...avr(), semantic: { size: null, material: null, brand: '' } }, CTX)
+		).toEqual({
+			ok: false,
+			reason: 'missing_brand'
+		})
+	})
+
 	it('keeps the v1 filament output until the last v1 category is migrated', () => {
 		const filament = xmlOf(buildItem(row(), CTX))
 		expect(filament).toContain('<g:brand>Sunlu</g:brand>')

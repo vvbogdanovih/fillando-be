@@ -1,65 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
-import {
-	ArrayMaxSize,
-	ArrayMinSize,
-	IsArray,
-	IsDateString,
-	IsInt,
-	IsNumber,
-	IsObject,
-	Matches,
-	Max,
-	Min,
-	ValidateIf,
-	ValidateNested
-} from 'class-validator'
-import { DAY_PATTERN, MAX_STATS_DAYS } from '../stats/stats.period'
 
+/** One Kyiv day of shop-wide Google Ads totals, written by `GoogleAdsSyncService`. */
 export class AdsDayDto {
-	@ApiProperty()
-	@Matches(DAY_PATTERN)
-	@IsDateString({ strict: true })
-	day: string
-
-	@ApiPropertyOptional()
-	@ValidateIf((_, v) => v !== undefined)
-	@IsNumber({ maxDecimalPlaces: 2 })
-	@Min(0)
-	@Max(1e9)
-	spend?: number
-
-	@ApiPropertyOptional()
-	@ValidateIf((_, v) => v !== undefined)
-	@IsInt()
-	@Min(0)
-	@Max(1e9)
-	clicks?: number
-
-	@ApiPropertyOptional()
-	@ValidateIf((_, v) => v !== undefined)
-	@IsInt()
-	@Min(0)
-	@Max(1e9)
-	impressions?: number
-
-	@ApiPropertyOptional()
-	@ValidateIf((_, v) => v !== undefined)
-	@IsNumber({ maxDecimalPlaces: 2 })
-	@Min(0)
-	@Max(1e9)
-	conversion_value?: number
-}
-
-export class AdsImportDto {
-	@ApiProperty({ type: [AdsDayDto], maxItems: MAX_STATS_DAYS })
-	@IsArray()
-	@ArrayMinSize(1)
-	@ArrayMaxSize(MAX_STATS_DAYS)
-	@IsObject({ each: true })
-	@ValidateNested({ each: true })
-	@Type(() => AdsDayDto)
-	days: AdsDayDto[]
+	@ApiProperty() day: string
+	@ApiPropertyOptional() spend?: number
+	@ApiPropertyOptional() clicks?: number
+	@ApiPropertyOptional() impressions?: number
+	@ApiPropertyOptional() conversion_value?: number
 }
 
 export class BusinessSaleDto {

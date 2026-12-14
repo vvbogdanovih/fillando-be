@@ -1,10 +1,9 @@
-import { GoogleAdsClient } from './google-ads.client'
-import { BadRequestException, type INestApplication, ValidationPipe } from '@nestjs/common'
+import { GoogleAdsSyncService } from './google-ads-sync.service'
+import { type INestApplication } from '@nestjs/common'
 import { createRbacApp, send } from 'src/common/testing/rbac-harness'
 import { Role } from 'src/common/types/enums'
 import { businessStats, type SaleSource } from './business.compute'
 import { BusinessAnalyticsController } from './business.controller'
-import { AdsImportDto } from './business.dto'
 import { BusinessAnalyticsService } from './business.service'
 
 const sale: SaleSource = {
@@ -83,38 +82,49 @@ describe('Business analytics', () => {
 			expect.arrayContaining([{ $match: { ...filter, createdAt: { $lt: start } } }])
 		)
 	})
-	it('validates the full batch before writing and only replaces supplied metrics', async () => {
+})
+
+describe('Google Ads sync', () => {
+	const now = new Date('2026-12-14T22:30:00Z') // already 15 December in Kyiv
+	const build = (reported: object[]) => {
+		const daily = jest.fn().mockResolvedValue(reported)
 		const bulkWrite = jest.fn()
-		const service = new BusinessAnalyticsService({} as never, { bulkWrite } as never)
-		const day = '2025-01-02'
-		await expect(
-			service.importAds([
-				{ day, spend: 0 },
-				{ day, spend: 1 }
-			])
-		).rejects.toThrow(BadRequestException)
-		await expect(service.importAds([{ day: '2999-01-01', spend: 1 }])).rejects.toThrow(
-			BadRequestException
+		const service = new GoogleAdsSyncService(
+			{ daily } as never,
+			{ bulkWrite } as never,
+			{} as never
 		)
-		await expect(service.importAds([{ day, clicks: 1 }])).rejects.toThrow(BadRequestException)
-		expect(bulkWrite).not.toHaveBeenCalled()
-		await service.importAds([{ day, spend: 0 }])
+		return { service, daily, bulkWrite }
+	}
+	const zero = { spend: 0, clicks: 0, impressions: 0, conversion_value: 0 }
+	const silent = (day: string) => ({
+		updateOne: { filter: { _id: day }, update: { $setOnInsert: zero }, upsert: true }
+	})
+	it('replaces reported days and zero-fills silent ones without touching stored figures', async () => {
+		const row = { spend: 10.5, clicks: 3, impressions: 40, conversion_value: 99 }
+		const { service, daily, bulkWrite } = build([
+			{ day: '2026-12-12', ...row },
+			{ day: '2026-12-14', ...row }
+		])
+		await expect(service.sync(5, now)).resolves.toEqual({
+			from: '2026-12-11',
+			to: '2026-12-15',
+			updated: 2,
+			zeroed: 3
+		})
+		expect(daily).toHaveBeenCalledWith('2026-12-11', '2026-12-15')
 		expect(bulkWrite).toHaveBeenCalledWith([
-			{ updateOne: { filter: { _id: day }, update: { $set: { spend: 0 } }, upsert: true } }
+			{ updateOne: { filter: { _id: '2026-12-12' }, update: { $set: row }, upsert: true } },
+			{ updateOne: { filter: { _id: '2026-12-14' }, update: { $set: row }, upsert: true } },
+			silent('2026-12-11'),
+			silent('2026-12-13'),
+			silent('2026-12-15')
 		])
 	})
-	const pipe = new ValidationPipe({ transform: true, whitelist: true })
-	it.each([
-		[],
-		[{ day: '2026-02-29', spend: 20 }],
-		[{ day: '2025-01-01', spend: -1 }],
-		[{ day: '2025-01-01', spend: null }],
-		[{ day: '2025-01-01', spend: 0.001 }],
-		[null]
-	])('rejects invalid ad days %j', async (...rows) => {
-		await expect(
-			pipe.transform({ days: rows }, { metatype: AdsImportDto, type: 'body' })
-		).rejects.toThrow(BadRequestException)
+	it('records a window Google reports nothing for as days without spend', async () => {
+		const { service, bulkWrite } = build([])
+		await expect(service.sync(2, now)).resolves.toMatchObject({ updated: 0, zeroed: 2 })
+		expect(bulkWrite).toHaveBeenCalledWith([silent('2026-12-14'), silent('2026-12-15')])
 	})
 })
 
@@ -124,10 +134,9 @@ describe('Admin-only routes', () => {
 		app = await createRbacApp({
 			controllers: [BusinessAnalyticsController],
 			providers: [
-				{ provide: GoogleAdsClient, useValue: { daily: () => [] } },
 				{
 					provide: BusinessAnalyticsService,
-					useValue: { getStats: () => ({}), importAds: () => ({}) }
+					useValue: { getStats: () => ({}) }
 				}
 			]
 		})
@@ -135,11 +144,7 @@ describe('Admin-only routes', () => {
 	afterAll(async () => {
 		await app.close()
 	})
-	it.each([
-		['get', '/admin/analytics'],
-		['post', '/admin/analytics/google-ads/preview'],
-		['put', '/admin/analytics/google-ads']
-	] as const)('%s %s', async (method, url) => {
+	it.each([['get', '/admin/analytics']] as const)('%s %s', async (method, url) => {
 		await send(app, method, url, { body: {} }).expect(401)
 		await send(app, method, url, { role: Role.USER, body: {} }).expect(403)
 		await send(app, method, url, { role: Role.ADMIN, body: {} }).expect(200)

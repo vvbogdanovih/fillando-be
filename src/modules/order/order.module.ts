@@ -1,4 +1,5 @@
 import { GoogleAdsClient } from './business/google-ads.client'
+import { GoogleAdsSyncService } from './business/google-ads-sync.service'
 import {
 	GoogleAdsDay,
 	GoogleAdsDaySchema
@@ -42,6 +43,7 @@ import { DeliveryTrackingCronService } from './tracking/delivery-tracking-cron.s
 	controllers: [OrderController, BusinessAnalyticsController],
 	providers: [
 		GoogleAdsClient,
+		GoogleAdsSyncService,
 		BusinessAnalyticsService,
 		LegacyCatalogWritePolicy,
 		OrderService,

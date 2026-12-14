@@ -88,6 +88,7 @@ FRONTEND_URL
 PORT
 NODE_ENV / LOG_LEVEL
 RUN_CRON (optional, default false — enables in-process scheduled jobs; set true on one instance only)
+GOOGLE_ADS_CUSTOMER_ID + GOOGLE_SERVICE_ACCOUNT_BASE64 or GOOGLE_SERVICE_ACCOUNT_FILE (optional — read-only Google Ads totals for admin analytics; `GoogleAdsSyncService` copies them into `google_ads_days` hourly and on start, only with RUN_CRON)
 INTERNAL_API_TOKEN (optional, min 32 chars — requests with `X-Internal-Token` bypass rate limits; shared with the frontend)
 REVALIDATE_SECRET (optional, min 32 chars — sent as `x-revalidate-secret` to the frontend's `POST /api/revalidate` after landing writes; the same value must be set on the frontend, and it is never `NEXT_PUBLIC_*`)
 ```

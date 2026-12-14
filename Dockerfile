@@ -6,6 +6,7 @@ COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 COPY . .
 RUN yarn build
+RUN test -s dist/main.js
 
 # Stage 2: Production
 FROM node:24-alpine

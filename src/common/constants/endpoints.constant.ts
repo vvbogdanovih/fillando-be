@@ -166,7 +166,7 @@ export const ENDPOINTS = {
 		GOOGLE_SHOPPING_REGENERATE: '/google-shopping/regenerate',
 		GOOGLE_SHOPPING_STATUS: '/google-shopping/status'
 	},
-	ANALYTICS: { BASE: '/admin/analytics', ADS: '/google-ads' },
+	ANALYTICS: { BASE: '/admin/analytics' },
 	ORDERS: {
 		BASE: '/orders',
 		CREATE: '/',

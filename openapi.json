@@ -6400,6 +6400,150 @@
         ]
       }
     },
+    "/admin/analytics": {
+      "get": {
+        "operationId": "BusinessAnalyticsController_getStats",
+        "parameters": [
+          {
+            "name": "date_from",
+            "required": false,
+            "in": "query",
+            "description": "First day of the period, a Kyiv calendar day (`YYYY-MM-DD`). Omitted: 29 days before `date_to`.",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_to",
+            "required": false,
+            "in": "query",
+            "description": "Last day of the period, a Kyiv calendar day (`YYYY-MM-DD`). Omitted: today in Kyiv, or 29 days after `date_from`.",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessStatsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Оплачені й виконані замовлення за датою оформлення та денні показники Google Ads",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/analytics/google-ads/preview": {
+      "post": {
+        "operationId": "BusinessAnalyticsController_previewAds",
+        "parameters": [
+          {
+            "name": "date_from",
+            "required": false,
+            "in": "query",
+            "description": "First day of the period, a Kyiv calendar day (`YYYY-MM-DD`). Omitted: 29 days before `date_to`.",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_to",
+            "required": false,
+            "in": "query",
+            "description": "Last day of the period, a Kyiv calendar day (`YYYY-MM-DD`). Omitted: today in Kyiv, or 29 days after `date_from`.",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdsDayDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Отримати денні показники Google Ads без запису у базу",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/analytics/google-ads": {
+      "put": {
+        "operationId": "BusinessAnalyticsController_importAds",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsImportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Оновити передані показники Google Ads за датами, суми у гривнях",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
     "/nova-post/sync": {
       "get": {
         "description": "Requires role: ADMIN (access cookie).\n\nFetches all cities and warehouses from the Nova Post API and upserts them into the local database. Admin only. Returns counts of processed records.",
@@ -14881,6 +15025,115 @@
         },
         "required": [
           "vendor_email"
+        ]
+      },
+      "BusinessSaleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "number"
+          },
+          "estimated_cost": {
+            "type": "number",
+            "nullable": true
+          },
+          "google_click": {
+            "type": "boolean"
+          },
+          "purchase_number": {
+            "type": "number",
+            "nullable": true
+          },
+          "previous_day": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "day",
+          "revenue",
+          "estimated_cost",
+          "google_click",
+          "purchase_number",
+          "previous_day"
+        ]
+      },
+      "AdsDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "spend": {
+            "type": "number"
+          },
+          "clicks": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": "number"
+          },
+          "conversion_value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "day"
+        ]
+      },
+      "BusinessStatsDto": {
+        "type": "object",
+        "properties": {
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessSaleDto"
+            }
+          },
+          "ads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdsDayDto"
+            }
+          },
+          "customers": {
+            "type": "number"
+          },
+          "returning_customers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sales",
+          "ads",
+          "customers",
+          "returning_customers"
+        ]
+      },
+      "AdsImportDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdsDayDto"
+            }
+          }
+        },
+        "required": [
+          "days"
         ]
       },
       "CreateDiscountCouponDto": {

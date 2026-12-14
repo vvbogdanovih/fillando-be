@@ -6,6 +6,12 @@ const envSchema = z.object({
 	DATABASE_URL: z.string().min(1),
 
 	GOOGLE_CLIENT_ID: z.string().min(1),
+	GOOGLE_SERVICE_ACCOUNT_BASE64: z.string().optional(),
+	GOOGLE_SERVICE_ACCOUNT_FILE: z.string().optional(),
+	GOOGLE_ADS_CUSTOMER_ID: z
+		.string()
+		.optional()
+		.transform(id => id?.replace(/[-\s]/g, '')),
 	GOOGLE_CLIENT_SECRET: z.string().min(1),
 	GOOGLE_CALLBACK_URL: z.string().min(1),
 
@@ -68,6 +74,9 @@ const getParsedEnv = (): EnvSchema => {
 	const result = envSchema.safeParse({
 		DATABASE_URL: process.env.DATABASE_URL,
 		GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+		GOOGLE_SERVICE_ACCOUNT_BASE64: process.env.GOOGLE_SERVICE_ACCOUNT_BASE64,
+		GOOGLE_SERVICE_ACCOUNT_FILE: process.env.GOOGLE_SERVICE_ACCOUNT_FILE,
+		GOOGLE_ADS_CUSTOMER_ID: process.env.GOOGLE_ADS_CUSTOMER_ID,
 		GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
 		GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL,
 		JWT_SECRET: process.env.JWT_SECRET,
@@ -109,6 +118,9 @@ const validatedEnv = getParsedEnv()
 export const ENV = {
 	DATABASE_URL: validatedEnv.DATABASE_URL,
 	GOOGLE_CLIENT_ID: validatedEnv.GOOGLE_CLIENT_ID,
+	GOOGLE_SERVICE_ACCOUNT_BASE64: validatedEnv.GOOGLE_SERVICE_ACCOUNT_BASE64,
+	GOOGLE_SERVICE_ACCOUNT_FILE: validatedEnv.GOOGLE_SERVICE_ACCOUNT_FILE,
+	GOOGLE_ADS_CUSTOMER_ID: validatedEnv.GOOGLE_ADS_CUSTOMER_ID,
 	GOOGLE_CLIENT_SECRET: validatedEnv.GOOGLE_CLIENT_SECRET,
 	GOOGLE_CALLBACK_URL: validatedEnv.GOOGLE_CALLBACK_URL,
 	JWT_SECRET: validatedEnv.JWT_SECRET,

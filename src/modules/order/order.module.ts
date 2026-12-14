@@ -1,3 +1,10 @@
+import { GoogleAdsClient } from './business/google-ads.client'
+import {
+	GoogleAdsDay,
+	GoogleAdsDaySchema
+} from 'src/database/mongoose/schemas/google-ads-day.schema'
+import { BusinessAnalyticsController } from './business/business.controller'
+import { BusinessAnalyticsService } from './business/business.service'
 import { LegacyCatalogWritePolicy } from '../catalog-safety/legacy-catalog-write.interceptor'
 import { Module } from '@nestjs/common'
 import { MongooseModule } from '@nestjs/mongoose'
@@ -24,6 +31,7 @@ import { DeliveryTrackingCronService } from './tracking/delivery-tracking-cron.s
 	imports: [
 		MongooseModule.forFeature([
 			{ name: Order.name, schema: OrderSchema },
+			{ name: GoogleAdsDay.name, schema: GoogleAdsDaySchema },
 			{ name: DiscountCoupon.name, schema: DiscountCouponSchema }
 		]),
 		NumbersModule,
@@ -31,8 +39,10 @@ import { DeliveryTrackingCronService } from './tracking/delivery-tracking-cron.s
 		CategoryModule,
 		EmailModule
 	],
-	controllers: [OrderController],
+	controllers: [OrderController, BusinessAnalyticsController],
 	providers: [
+		GoogleAdsClient,
+		BusinessAnalyticsService,
 		LegacyCatalogWritePolicy,
 		OrderService,
 		OrderRepository,

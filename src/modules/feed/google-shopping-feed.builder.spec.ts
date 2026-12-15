@@ -239,6 +239,13 @@ describe('buildItem', () => {
 		expect(xml).toContain('<g:custom_label_4>bestseller</g:custom_label_4>')
 	})
 
+	it('keeps a SKU the owner took out of paid ads in the feed, marked for Merchant', () => {
+		expect(xmlOf(buildItem(row(), CTX))).not.toContain('g:excluded_destination')
+		expect(xmlOf(buildItem(row(), { ...CTX, adsExcluded: true }))).toContain(
+			'<g:excluded_destination>Shopping_ads</g:excluded_destination>'
+		)
+	})
+
 	it('never carries a margin or supplier value — the labels are stock depth and price band', () => {
 		const xml = xmlOf(buildItem(row(), CTX))
 		expect(xml).not.toMatch(/prom|margin|vendor_product_sku/i)

@@ -6,6 +6,7 @@ import { Order, OrderSchema } from 'src/database/mongoose/schemas/order.schema'
 import { LandingModule } from '../landing/landing.module'
 import { ProductModule } from '../product/product.module'
 import { CategoryModule } from '../category/category.module'
+import { AdsControlModule } from '../ads-control/ads-control.module'
 import { FeedController } from './feed.controller'
 import { FeedCronService } from './feed-cron.service'
 import { FeedService } from './feed.service'
@@ -23,6 +24,7 @@ import { PromoExpiryCronService } from './promo-expiry-cron.service'
 		ProductModule,
 		CategoryModule,
 		LandingModule,
+		AdsControlModule,
 		MongooseModule.forFeature([{ name: Order.name, schema: OrderSchema }])
 	],
 	controllers: [FeedController],

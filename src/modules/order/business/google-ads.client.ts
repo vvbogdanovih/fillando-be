@@ -69,7 +69,11 @@ async function google(url: string, options: RequestInit): Promise<unknown> {
 	}
 }
 
-async function token() {
+/**
+ * Access token of the service account. The default scope reads Google Ads; the GA4 script
+ * (`scripts/google-analytics-query.ts`) asks for `analytics.readonly` with the same key.
+ */
+export async function googleAccessToken(scope = 'https://www.googleapis.com/auth/adwords') {
 	let assertion: string
 	try {
 		const raw = ENV.GOOGLE_SERVICE_ACCOUNT_BASE64
@@ -80,7 +84,7 @@ async function token() {
 		const header = encode({ alg: 'RS256', typ: 'JWT' })
 		const claims = encode({
 			iss: key.client_email,
-			scope: 'https://www.googleapis.com/auth/adwords',
+			scope,
 			aud: oauthUrl,
 			iat: now,
 			exp: now + 3600
@@ -117,22 +121,10 @@ export class GoogleAdsClient {
 		if (!this.configured) throw new ServiceUnavailableException('Google Ads не налаштовано.')
 		if (!isCalendarDay(from) || !isCalendarDay(to) || from > to || to > storeDayKey(new Date()))
 			throw new BadRequestException('Перевір дати звіту Google Ads.')
-		const bearer = await token()
 		const query = `SELECT customer.currency_code, customer.time_zone, segments.date,
  metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions_value
  FROM customer WHERE segments.date BETWEEN '${from}' AND '${to}' ORDER BY segments.date`
-		const result = page.safeParse(
-			await google(
-				`https://googleads.googleapis.com/v26/customers/${ENV.GOOGLE_ADS_CUSTOMER_ID}/googleAds:search`,
-				{
-					headers: {
-						Authorization: 'Bearer ' + bearer,
-						'Content-Type': 'application/json'
-					},
-					body: JSON.stringify({ query })
-				}
-			)
-		)
+		const result = page.safeParse(await this.searchPage(await googleAccessToken(), query))
 		// At most 366 rows, well below a Google Ads search page. Reject incomplete responses.
 		if (!result.success || result.data.nextPageToken)
 			throw new BadGatewayException(
@@ -149,5 +141,39 @@ export class GoogleAdsClient {
 				conversion_value: Math.round(m.conversionsValue * 100) / 100
 			}
 		})
+	}
+
+	/**
+	 * Any read-only GAQL report, every page, rows as Google returns them (money in micros, in the
+	 * account currency). For one-off analysis through `scripts/google-ads-query.ts`; the analytics
+	 * themselves read only `daily`.
+	 */
+	async search(query: string): Promise<unknown[]> {
+		if (!this.configured) throw new ServiceUnavailableException('Google Ads не налаштовано.')
+		const bearer = await googleAccessToken()
+		const rows: unknown[] = []
+		let pageToken: string | undefined
+		do {
+			const body = z
+				.object({
+					results: z.array(z.unknown()).default([]),
+					nextPageToken: z.string().optional()
+				})
+				.safeParse(await this.searchPage(bearer, query, pageToken))
+			if (!body.success) throw new BadGatewayException('Неочікувана відповідь Google Ads.')
+			rows.push(...body.data.results)
+			pageToken = body.data.nextPageToken
+		} while (pageToken)
+		return rows
+	}
+
+	private searchPage(bearer: string, query: string, pageToken?: string) {
+		return google(
+			`https://googleads.googleapis.com/v26/customers/${ENV.GOOGLE_ADS_CUSTOMER_ID}/googleAds:search`,
+			{
+				headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ query, pageToken })
+			}
+		)
 	}
 }

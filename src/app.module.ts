@@ -33,6 +33,7 @@ import { LiqpayModule } from './modules/liqpay/liqpay.module'
 import { NovaPostModule } from './modules/nova-post/nova-post.module'
 import { PromModule } from './modules/prom/prom.module'
 import { FeedModule } from './modules/feed/feed.module'
+import { AdsControlModule } from './modules/ads-control/ads-control.module'
 import { OrderModule } from './modules/order/order.module'
 import { DiscountCouponModule } from './modules/discount-coupon/discount-coupon.module'
 import { UsersModule } from './modules/users/users.module'
@@ -97,6 +98,7 @@ import { StorefrontPurgeModule } from './common/services/storefront-purge-outbox
 		NovaPostModule,
 		PromModule,
 		FeedModule,
+		AdsControlModule,
 		OrderModule,
 		DiscountCouponModule,
 		UsersModule,

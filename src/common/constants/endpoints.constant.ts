@@ -167,6 +167,13 @@ export const ENDPOINTS = {
 		GOOGLE_SHOPPING_STATUS: '/google-shopping/status'
 	},
 	ANALYTICS: { BASE: '/admin/analytics' },
+	ADS_CONTROL: {
+		BASE: '/admin/ads',
+		PRODUCT: '/products/:sku',
+		PRODUCT_SNOOZE: '/products/:sku/snooze',
+		RULES: '/rules',
+		JOURNAL_REVERT: '/journal/:id/revert'
+	},
 	ORDERS: {
 		BASE: '/orders',
 		CREATE: '/',

@@ -141,6 +141,8 @@ For a new environment restore a current dump. See `scripts/README.md` for retain
 historical Git recovery and the archive location, and `src/docs/CATALOG_RELEASE.md` for
 current release checks. Attribute requiredness has its own strict migration and rollback.
 
+**Google Ads (read-only).** `GoogleAdsClient` (`src/modules/order/business/google-ads.client.ts`) signs in with the service account and calls `googleAds:search` only — nothing in the account can be changed. `daily()` feeds the admin analytics: `GoogleAdsSyncService` copies shop-wide totals into `google_ads_days` (one document per Kyiv day) every hour at :20 for the last 30 days and for 366 days on start, zero-filling days Google reports nothing for; it registers only with `RUN_CRON` and a configured client. There is no manual import. For advice on advertising pull live figures instead of asking for a CSV: `yarn -s ads:totals <from> <to>` (account totals) and `yarn -s ads:query "SELECT … FROM campaign | shopping_performance_view | search_term_view …"` (any GAQL report as JSON, money in micros — `scripts/google-ads-query.ts`). Google's conversion value is not shop revenue: real money is completed-and-paid orders (`GET /admin/analytics`). Both scripts live outside `src/` and must stay out of the build (`tsconfig.build.json` `include`), or the entry point moves to `dist/src/main.js` and the container cannot start.
+
 ## Endpoint & Swagger Conventions
 
 Follow the pattern documented in `src/docs/API_AND_SWAGGER.md`:

@@ -5,6 +5,8 @@
 | Скрипт | Призначення | Запуск |
 | --- | --- | --- |
 | `export-spec.ts` | Експорт контракту API після зміни DTO/endpoint | `yarn spec:export` |
+| `check-google-ads.ts` | Підсумок акаунта Google Ads за період (лише читання) | `yarn -s ads:totals 2026-12-01 2026-12-14` |
+| `google-ads-query.ts` | Будь-який звіт Google Ads мовою GAQL у JSON (лише читання) | `yarn -s ads:query "SELECT … FROM campaign …"` |
 | `db-pull-prod.cjs` | Дамп проду в `dumps/` (gitignored) і заміна ним локальної бази; `--dump-only` — лише дамп, `--from <archive>` — відновлення збереженого архіву. Пише лише в loopback-ціль, непорожню базу спершу зберігає в `dumps/local-*` | `yarn db:pull-prod` · [README](../README.md#production-dump--local-database) · тести: `node --test scripts/db-pull-prod.test.cjs` |
 | `catalog-recover.cjs` | Відновлення перерваної операції нової адмінки (каталог закритий, читання й checkout — 503): `inspect` / `resume` / `rollback` за журналом | Розділ «Відновлення перерваної операції» нижче |
 | `local-catalog-workspace.cjs` | Лише локально: робоча v2-копія для стенда й вхід адміна (пароль у `.local/`, gitignored) | meta `docs/runbooks/local-mongodb.md` |

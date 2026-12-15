@@ -69,7 +69,11 @@ async function google(url: string, options: RequestInit): Promise<unknown> {
 	}
 }
 
-async function token() {
+/**
+ * Access token of the service account. The default scope reads Google Ads; the GA4 script
+ * (`scripts/google-analytics-query.ts`) asks for `analytics.readonly` with the same key.
+ */
+export async function googleAccessToken(scope = 'https://www.googleapis.com/auth/adwords') {
 	let assertion: string
 	try {
 		const raw = ENV.GOOGLE_SERVICE_ACCOUNT_BASE64
@@ -80,7 +84,7 @@ async function token() {
 		const header = encode({ alg: 'RS256', typ: 'JWT' })
 		const claims = encode({
 			iss: key.client_email,
-			scope: 'https://www.googleapis.com/auth/adwords',
+			scope,
 			aud: oauthUrl,
 			iat: now,
 			exp: now + 3600
@@ -120,7 +124,7 @@ export class GoogleAdsClient {
 		const query = `SELECT customer.currency_code, customer.time_zone, segments.date,
  metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions_value
  FROM customer WHERE segments.date BETWEEN '${from}' AND '${to}' ORDER BY segments.date`
-		const result = page.safeParse(await this.searchPage(await token(), query))
+		const result = page.safeParse(await this.searchPage(await googleAccessToken(), query))
 		// At most 366 rows, well below a Google Ads search page. Reject incomplete responses.
 		if (!result.success || result.data.nextPageToken)
 			throw new BadGatewayException(
@@ -146,7 +150,7 @@ export class GoogleAdsClient {
 	 */
 	async search(query: string): Promise<unknown[]> {
 		if (!this.configured) throw new ServiceUnavailableException('Google Ads не налаштовано.')
-		const bearer = await token()
+		const bearer = await googleAccessToken()
 		const rows: unknown[] = []
 		let pageToken: string | undefined
 		do {

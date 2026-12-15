@@ -89,6 +89,7 @@ PORT
 NODE_ENV / LOG_LEVEL
 RUN_CRON (optional, default false — enables in-process scheduled jobs; set true on one instance only)
 GOOGLE_ADS_CUSTOMER_ID + GOOGLE_SERVICE_ACCOUNT_BASE64 or GOOGLE_SERVICE_ACCOUNT_FILE (optional — read-only Google Ads totals for admin analytics; `GoogleAdsSyncService` copies them into `google_ads_days` hourly and on start, only with RUN_CRON)
+GOOGLE_ANALYTICS_PROPERTY_ID (optional — numeric GA4 property ID for `yarn ga:query`; same service account, added to the property as Viewer)
 INTERNAL_API_TOKEN (optional, min 32 chars — requests with `X-Internal-Token` bypass rate limits; shared with the frontend)
 REVALIDATE_SECRET (optional, min 32 chars — sent as `x-revalidate-secret` to the frontend's `POST /api/revalidate` after landing writes; the same value must be set on the frontend, and it is never `NEXT_PUBLIC_*`)
 ```
@@ -142,6 +143,8 @@ historical Git recovery and the archive location, and `src/docs/CATALOG_RELEASE.
 current release checks. Attribute requiredness has its own strict migration and rollback.
 
 **Google Ads (read-only).** `GoogleAdsClient` (`src/modules/order/business/google-ads.client.ts`) signs in with the service account and calls `googleAds:search` only — nothing in the account can be changed. `daily()` feeds the admin analytics: `GoogleAdsSyncService` copies shop-wide totals into `google_ads_days` (one document per Kyiv day) every hour at :20 for the last 30 days and for 366 days on start, zero-filling days Google reports nothing for; it registers only with `RUN_CRON` and a configured client. There is no manual import. For advice on advertising pull live figures instead of asking for a CSV: `yarn -s ads:totals <from> <to>` (account totals) and `yarn -s ads:query "SELECT … FROM campaign | shopping_performance_view | search_term_view …"` (any GAQL report as JSON, money in micros — `scripts/google-ads-query.ts`). Google's conversion value is not shop revenue: real money is completed-and-paid orders (`GET /admin/analytics`). Both scripts live outside `src/` and must stay out of the build (`tsconfig.build.json` `include`), or the entry point moves to `dist/src/main.js` and the container cannot start.
+
+**Google Analytics 4 (read-only).** `yarn -s ga:query '<runReport body as JSON>'` (`scripts/google-analytics-query.ts`) prints any GA4 report as flat JSON rows — channels, landing pages, the `view_item → add_to_cart → begin_checkout → purchase` funnel, items by `itemId` (= SKU = the feed's `g:id`). `--realtime` reads the last 30 minutes, `--metadata` lists every dimension and metric. It signs in with the same service account through `googleAccessToken('…/analytics.readonly')` and needs `GOOGLE_ANALYTICS_PROPERTY_ID`; the account is a Viewer of the property, so nothing can be changed. Nothing in `src/` reads GA4 — it is a tool for analysis only. GA4 counts only visitors the tag saw and models the rest under Consent Mode, so its revenue is not shop revenue either: money is `GET /admin/analytics`. The service account could not be added in the GA4 interface («адреса не відповідає обліковому запису Google»); access was granted through the Admin API method `properties.accessBindings.create` (v1alpha) from the owner's account.
 
 ## Endpoint & Swagger Conventions
 

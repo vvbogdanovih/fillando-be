@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsIn, IsInt, Max, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, Max, Min } from 'class-validator'
 import { ADS_MODES } from 'src/database/mongoose/schemas/ads-control.schema'
 import type { AdsMode } from 'src/database/mongoose/schemas/ads-control.schema'
 
@@ -30,6 +30,24 @@ export class AdsRulesDto {
 	@Min(1)
 	@Max(365)
 	snooze_days: number
+
+	@ApiProperty({
+		description: 'Автопілот: правила самі знімають товари в режимі «Авто» з реклами'
+	})
+	@IsBoolean()
+	autopilot: boolean
+
+	@ApiProperty({ description: 'На скільки днів автопілот знімає товар з реклами' })
+	@IsInt()
+	@Min(1)
+	@Max(365)
+	retry_days: number
+
+	@ApiProperty({ description: 'Скільки товарів автопілот може вимкнути за добу' })
+	@IsInt()
+	@Min(1)
+	@Max(50)
+	max_off_per_day: number
 }
 
 export class AdsPeriodDto {
@@ -45,6 +63,7 @@ export class AdsTotalsDto {
 	@ApiProperty({ type: Number, nullable: true }) roas_percent: number | null
 	@ApiProperty({ description: 'Активні SKU' }) total: number
 	@ApiProperty({ description: 'Активні SKU в режимі «не рекламувати»' }) off: number
+	@ApiProperty({ description: 'Активні SKU, тимчасово вимкнені автопілотом' }) auto_off: number
 }
 
 export class AdsProductRowDto {
@@ -59,6 +78,13 @@ export class AdsProductRowDto {
 	@ApiProperty({ enum: ADS_MODES }) mode: AdsMode
 	@ApiProperty({ type: String, format: 'date-time', nullable: true }) decided_at: string | null
 	@ApiProperty({ type: String, format: 'date-time', nullable: true }) snoozed_until: string | null
+	@ApiProperty({
+		type: String,
+		format: 'date-time',
+		nullable: true,
+		description: 'Вимкнено автопілотом до'
+	})
+	auto_off_until: string | null
 	@ApiProperty({ description: 'Правила радять зняти товар з реклами' }) proposal: boolean
 }
 
@@ -66,7 +92,9 @@ export class AdsJournalEntryDto {
 	@ApiProperty() id: string
 	@ApiProperty() sku: string
 	@ApiProperty() name: string
-	@ApiProperty({ enum: ['mode', 'snooze'] }) action: 'mode' | 'snooze'
+	@ApiProperty({ enum: ['mode', 'snooze', 'auto_off'] }) action: 'mode' | 'snooze' | 'auto_off'
+	@ApiProperty({ enum: ['owner', 'auto'] }) actor: 'owner' | 'auto'
+	@ApiProperty({ type: String, nullable: true }) reason: string | null
 	@ApiProperty({ enum: ADS_MODES, nullable: true }) from: AdsMode | null
 	@ApiProperty({ enum: ADS_MODES, nullable: true }) to: AdsMode | null
 	@ApiProperty({ type: String, format: 'date-time' }) created_at: string

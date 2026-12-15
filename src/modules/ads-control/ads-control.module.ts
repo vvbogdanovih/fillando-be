@@ -14,6 +14,7 @@ import {
 } from 'src/database/mongoose/schemas/product-variant.schema'
 import { GoogleAdsClient } from '../order/business/google-ads.client'
 import { AdsControlController } from './ads-control.controller'
+import { AdsAutopilotCronService } from './ads-autopilot-cron.service'
 import { AdsControlService } from './ads-control.service'
 
 /**
@@ -31,7 +32,7 @@ import { AdsControlService } from './ads-control.service'
 		])
 	],
 	controllers: [AdsControlController],
-	providers: [GoogleAdsClient, AdsControlService],
+	providers: [GoogleAdsClient, AdsControlService, AdsAutopilotCronService],
 	exports: [AdsControlService]
 })
 export class AdsControlModule {}

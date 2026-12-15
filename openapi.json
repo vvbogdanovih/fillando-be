@@ -15228,12 +15228,27 @@
           "snooze_days": {
             "type": "number",
             "description": "На скільки днів «Залишити» прибирає товар із пропозицій"
+          },
+          "autopilot": {
+            "type": "boolean",
+            "description": "Автопілот: правила самі знімають товари в режимі «Авто» з реклами"
+          },
+          "retry_days": {
+            "type": "number",
+            "description": "На скільки днів автопілот знімає товар з реклами"
+          },
+          "max_off_per_day": {
+            "type": "number",
+            "description": "Скільки товарів автопілот може вимкнути за добу"
           }
         },
         "required": [
           "min_clicks",
           "min_roas_percent",
-          "snooze_days"
+          "snooze_days",
+          "autopilot",
+          "retry_days",
+          "max_off_per_day"
         ]
       },
       "AdsTotalsDto": {
@@ -15262,6 +15277,10 @@
           "off": {
             "type": "number",
             "description": "Активні SKU в режимі «не рекламувати»"
+          },
+          "auto_off": {
+            "type": "number",
+            "description": "Активні SKU, тимчасово вимкнені автопілотом"
           }
         },
         "required": [
@@ -15271,7 +15290,8 @@
           "conversions",
           "roas_percent",
           "total",
-          "off"
+          "off",
+          "auto_off"
         ]
       },
       "AdsProductRowDto": {
@@ -15320,6 +15340,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "auto_off_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Вимкнено автопілотом до"
+          },
           "proposal": {
             "type": "boolean",
             "description": "Правила радять зняти товар з реклами"
@@ -15337,6 +15363,7 @@
           "mode",
           "decided_at",
           "snoozed_until",
+          "auto_off_until",
           "proposal"
         ]
       },
@@ -15356,8 +15383,20 @@
             "type": "string",
             "enum": [
               "mode",
-              "snooze"
+              "snooze",
+              "auto_off"
             ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "auto"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           },
           "from": {
             "type": "string",
@@ -15392,6 +15431,8 @@
           "sku",
           "name",
           "action",
+          "actor",
+          "reason",
           "from",
           "to",
           "created_at",

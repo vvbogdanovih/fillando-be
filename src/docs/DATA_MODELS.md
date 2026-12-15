@@ -501,9 +501,9 @@ Owned by `src/modules/ads-control/` (see `ADS_CONTROL.md`).
 
 | Collection          | `_id`             | Fields                                                              |
 | ------------------- | ----------------- | ------------------------------------------------------------------- |
-| `ads_product_modes` | lower-cased SKU   | `mode` (`auto` \| `always` \| `off`), `decided_at`, `snoozed_until`  |
-| `ads_journal`       | ObjectId          | `sku`, `name`, `action` (`mode` \| `snooze`), `from`, `to`, `reverted_at`, `createdAt` |
-| `ads_settings`      | `'rules'`         | `min_clicks`, `min_roas_percent`, `snooze_days`                     |
+| `ads_product_modes` | lower-cased SKU   | `mode` (`auto` \| `always` \| `off`), `decided_at`, `snoozed_until`, `auto_off_until` |
+| `ads_journal`       | ObjectId          | `sku`, `name`, `action` (`mode` \| `snooze` \| `auto_off`), `actor` (`owner` \| `auto`), `reason`, `from`, `to`, `reverted_at`, `createdAt` |
+| `ads_settings`      | `'rules'`         | `min_clicks`, `min_roas_percent`, `snooze_days`, `autopilot`, `retry_days`, `max_off_per_day` |
 
 ### `numbers`
 

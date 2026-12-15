@@ -1,7 +1,12 @@
 import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 import { SetAdsModeDto } from './ads-control.dto'
-import { DEFAULT_ADS_RULES, isDisableProposal, roasPercent } from './ads-control.compute'
+import {
+	DEFAULT_ADS_RULES,
+	isDisableProposal,
+	pickAutopilotTargets,
+	roasPercent
+} from './ads-control.compute'
 
 const now = new Date('2026-12-15T10:00:00Z')
 const weak = { clicks: 218, cost: 1714, conversions: 3, value: 5880 }
@@ -62,6 +67,41 @@ describe('ads control rules', () => {
 				{ mode: 'auto', snoozed_until: until },
 				DEFAULT_ADS_RULES,
 				new Date('2026-12-21T00:00:00Z')
+			)
+		).toBe(true)
+	})
+})
+
+describe('ads autopilot', () => {
+	const rows = [
+		{ sku: 'a', cost: 300, proposal: true },
+		{ sku: 'b', cost: 1714, proposal: true },
+		{ sku: 'c', cost: 9000, proposal: false },
+		{ sku: 'd', cost: 500, proposal: true }
+	]
+	const on = { ...DEFAULT_ADS_RULES, autopilot: true, max_off_per_day: 2 }
+
+	it('does nothing while the owner keeps it off', () => {
+		expect(pickAutopilotTargets(rows, DEFAULT_ADS_RULES, 0)).toEqual([])
+	})
+
+	it('takes the costliest proposals first, within the daily allowance', () => {
+		expect(pickAutopilotTargets(rows, on, 0).map(r => r.sku)).toEqual(['b', 'd'])
+		expect(pickAutopilotTargets(rows, on, 1).map(r => r.sku)).toEqual(['b'])
+		expect(pickAutopilotTargets(rows, on, 2)).toEqual([])
+	})
+
+	it('does not propose a SKU it already holds off, and proposes it again afterwards', () => {
+		const until = new Date('2027-01-14T00:00:00Z')
+		expect(
+			isDisableProposal(weak, { mode: 'auto', auto_off_until: until }, DEFAULT_ADS_RULES, now)
+		).toBe(false)
+		expect(
+			isDisableProposal(
+				weak,
+				{ mode: 'auto', auto_off_until: until },
+				DEFAULT_ADS_RULES,
+				new Date('2027-01-15T00:00:00Z')
 			)
 		).toBe(true)
 	})

@@ -23,7 +23,14 @@ const ENDPOINTS: Row[] = [
 		'put',
 		'/admin/ads/rules',
 		service.updateRules,
-		{ min_clicks: 80, min_roas_percent: 500, snooze_days: 30 }
+		{
+			min_clicks: 80,
+			min_roas_percent: 500,
+			snooze_days: 30,
+			autopilot: false,
+			retry_days: 30,
+			max_off_per_day: 3
+		}
 	],
 	['post', '/admin/ads/journal/65f000000000000000000001/revert', service.revert, undefined]
 ]

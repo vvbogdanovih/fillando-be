@@ -15,7 +15,7 @@ import {
 } from 'src/database/mongoose/schemas/ads-control.schema'
 import { ProductVariant } from 'src/database/mongoose/schemas/product-variant.schema'
 import { GoogleAdsClient } from '../order/business/google-ads.client'
-import { storeDayKey } from '../order/report/report.period'
+import { storeDayKey, storeDayStart } from '../order/report/report.period'
 import { addDays } from '../order/stats/stats.period'
 import {
 	ADS_WINDOW_DAYS,
@@ -24,6 +24,7 @@ import {
 	DEFAULT_ADS_RULES,
 	EMPTY_STAT,
 	isDisableProposal,
+	pickAutopilotTargets,
 	roasPercent
 } from './ads-control.compute'
 import { AdsJournalEntryDto, AdsOverviewDto, AdsRulesDto } from './ads-control.dto'
@@ -73,19 +74,24 @@ export class AdsControlService {
 	) {}
 
 	/** Lower-cased SKUs the owner took out of paid ads — read by the feed on every generation. */
-	async offSkus(): Promise<Set<string>> {
-		const docs = await this.modes.find({ mode: 'off' }, { _id: 1 }).lean()
+	async offSkus(now = new Date()): Promise<Set<string>> {
+		const docs = await this.modes
+			.find(
+				{ $or: [{ mode: 'off' }, { mode: 'auto', auto_off_until: { $gt: now } }] },
+				{ _id: 1 }
+			)
+			.lean()
 		return new Set(docs.map(doc => doc._id))
 	}
 
-	async overview(now = new Date()): Promise<AdsOverviewDto> {
+	async overview(now = new Date(), fresh = false): Promise<AdsOverviewDto> {
 		const to = addDays(storeDayKey(now), -1)
 		const from = addDays(to, -(ADS_WINDOW_DAYS - 1))
 
 		let stats: Stats | null = null
 		let statsError: string | null = null
 		try {
-			stats = await this.readStats(from, to, now)
+			stats = await this.readStats(from, to, now, fresh)
 		} catch (err) {
 			statsError = err instanceof Error ? err.message : 'Не вдалося прочитати Google Ads.'
 			this.logger.warn(`Google Ads product stats failed: ${statsError}`)
@@ -107,6 +113,7 @@ export class AdsControlService {
 			const state = modeOf.get(key)
 			const mode: AdsMode = state?.mode ?? 'auto'
 			const snoozed = state?.snoozed_until ?? null
+			const autoOff = mode === 'auto' ? (state?.auto_off_until ?? null) : null
 			return {
 				sku: variant.sku,
 				name: variant.name,
@@ -119,7 +126,13 @@ export class AdsControlService {
 				mode,
 				decided_at: state?.decided_at?.toISOString() ?? null,
 				snoozed_until: snoozed && snoozed > now ? snoozed.toISOString() : null,
-				proposal: isDisableProposal(stat, { mode, snoozed_until: snoozed }, rules, now)
+				auto_off_until: autoOff && autoOff > now ? autoOff.toISOString() : null,
+				proposal: isDisableProposal(
+					stat,
+					{ mode, snoozed_until: snoozed, auto_off_until: autoOff },
+					rules,
+					now
+				)
 			}
 		})
 		rows.sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name, 'uk'))
@@ -142,7 +155,8 @@ export class AdsControlService {
 				conversions: money(sum(s => s.conversions)),
 				roas_percent: roasPercent({ cost, value }),
 				total: rows.length,
-				off: rows.filter(row => row.mode === 'off').length
+				off: rows.filter(row => row.mode === 'off').length,
+				auto_off: rows.filter(row => row.auto_off_until !== null).length
 			},
 			rows,
 			journal: journal.map(entry => this.toJournalDto(entry))
@@ -154,12 +168,14 @@ export class AdsControlService {
 		const key = keyOf(variant.sku)
 		const current = await this.modes.findById(key).lean()
 		const from: AdsMode = current?.mode ?? 'auto'
-		if (from === mode) return { sku: variant.sku, mode }
+		const autoOff = !!current?.auto_off_until && current.auto_off_until > new Date()
+		// Choosing a mode for a SKU the autopilot holds off is a real decision: the hold ends.
+		if (from === mode && !autoOff) return { sku: variant.sku, mode }
 
 		// A decision answers the proposal, so the snooze has nothing left to hold back.
 		await this.modes.updateOne(
 			{ _id: key },
-			{ $set: { mode, decided_at: new Date(), snoozed_until: null } },
+			{ $set: { mode, decided_at: new Date(), snoozed_until: null, auto_off_until: null } },
 			{ upsert: true }
 		)
 		await this.journal.create({
@@ -169,7 +185,7 @@ export class AdsControlService {
 			from,
 			to: mode
 		})
-		if (from === 'off' || mode === 'off') this.feedRefresh.request('ads mode')
+		if (from === 'off' || mode === 'off' || autoOff) this.feedRefresh.request('ads mode')
 		return { sku: variant.sku, mode }
 	}
 
@@ -197,7 +213,10 @@ export class AdsControlService {
 		const rules: AdsRuleSet = {
 			min_clicks: dto.min_clicks,
 			min_roas_percent: dto.min_roas_percent,
-			snooze_days: dto.snooze_days
+			snooze_days: dto.snooze_days,
+			autopilot: dto.autopilot,
+			retry_days: dto.retry_days,
+			max_off_per_day: dto.max_off_per_day
 		}
 		await this.rulesModel.updateOne({ _id: RULES_ID }, { $set: rules }, { upsert: true })
 		return rules
@@ -215,6 +234,20 @@ export class AdsControlService {
 		const key = keyOf(entry.sku)
 		if (entry.action === 'snooze') {
 			await this.modes.updateOne({ _id: key }, { $set: { snoozed_until: null } })
+		} else if (entry.action === 'auto_off') {
+			// Back into ads, and snoozed: without that the next autopilot run would switch the
+			// same SKU off again on the same figures.
+			const rules = await this.rules()
+			await this.modes.updateOne(
+				{ _id: key },
+				{
+					$set: {
+						auto_off_until: null,
+						snoozed_until: new Date(Date.now() + rules.snooze_days * DAY_MS)
+					}
+				}
+			)
+			this.feedRefresh.request('ads mode')
 		} else {
 			const current = await this.modes.findById(key).lean()
 			if ((current?.mode ?? 'auto') !== entry.to)
@@ -236,8 +269,53 @@ export class AdsControlService {
 		return {
 			min_clicks: doc?.min_clicks ?? DEFAULT_ADS_RULES.min_clicks,
 			min_roas_percent: doc?.min_roas_percent ?? DEFAULT_ADS_RULES.min_roas_percent,
-			snooze_days: doc?.snooze_days ?? DEFAULT_ADS_RULES.snooze_days
+			snooze_days: doc?.snooze_days ?? DEFAULT_ADS_RULES.snooze_days,
+			autopilot: doc?.autopilot ?? DEFAULT_ADS_RULES.autopilot,
+			retry_days: doc?.retry_days ?? DEFAULT_ADS_RULES.retry_days,
+			max_off_per_day: doc?.max_off_per_day ?? DEFAULT_ADS_RULES.max_off_per_day
 		}
+	}
+
+	/**
+	 * One autopilot pass (hourly, `AdsAutopilotCronService`). Acts only when the owner switched
+	 * the autopilot on and Google answered with fresh figures; takes the costliest proposals out
+	 * of paid ads for `retry_days`, never more than `max_off_per_day` in one Kyiv day.
+	 */
+	async runAutopilot(now = new Date()): Promise<string[]> {
+		if (!(await this.rules()).autopilot) return []
+		const overview = await this.overview(now, true)
+		if (overview.stats_error || !overview.fetched_at) return []
+
+		const today = await this.journal.countDocuments({
+			action: 'auto_off',
+			createdAt: { $gte: storeDayStart(storeDayKey(now)) }
+		})
+		const targets = pickAutopilotTargets(overview.rows, overview.rules, today)
+		const until = new Date(now.getTime() + overview.rules.retry_days * DAY_MS)
+		for (const row of targets) {
+			await this.modes.updateOne(
+				{ _id: keyOf(row.sku) },
+				{
+					$set: { auto_off_until: until },
+					$setOnInsert: { mode: 'auto', decided_at: null }
+				},
+				{ upsert: true }
+			)
+			await this.journal.create({
+				sku: row.sku,
+				name: row.name,
+				action: 'auto_off',
+				actor: 'auto',
+				from: null,
+				to: null,
+				reason: `${row.clicks} кліків, витрачено ${Math.round(row.cost)} ₴, окупність ${row.roas_percent ?? 0} %`
+			})
+		}
+		if (targets.length > 0) {
+			this.feedRefresh.request('ads autopilot')
+			this.logger.log(`Ads autopilot switched off: ${targets.map(row => row.sku).join(', ')}`)
+		}
+		return targets.map(row => row.sku)
 	}
 
 	private async findVariant(sku: string) {
@@ -246,10 +324,16 @@ export class AdsControlService {
 		return variant
 	}
 
-	private async readStats(from: string, to: string, now: Date): Promise<Stats | null> {
+	private async readStats(
+		from: string,
+		to: string,
+		now: Date,
+		fresh = false
+	): Promise<Stats | null> {
 		if (!this.client.configured) return null
 		const cached = this.stats
 		if (
+			!fresh &&
 			cached &&
 			cached.from === from &&
 			cached.to === to &&
@@ -286,6 +370,8 @@ export class AdsControlService {
 			sku: entry.sku,
 			name: entry.name,
 			action: entry.action,
+			actor: entry.actor ?? 'owner',
+			reason: entry.reason ?? null,
 			from: entry.from ?? null,
 			to: entry.to ?? null,
 			created_at: (entry.createdAt ?? new Date(0)).toISOString(),

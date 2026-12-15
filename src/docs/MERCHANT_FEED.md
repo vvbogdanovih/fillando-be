@@ -67,6 +67,7 @@ generation is running.
 | `g:product_highlight`                      | v2: the characteristics the product page's table shows, in its order, `«{label}: {value} {unit}»`, without the brand and the colour (fields of their own); v1 (until migrated): one bullet per stored spec dimension — diameter, weight, `polymer`, `finish`, `reinforcement`, `series`, `spool_included`; brand, colour and the legacy «Матеріал» are left out because each has a field of its own |
 | `g:custom_label_0..3`                      | segment (see below) · manufacturer · stock depth (`deep` >10 / `low` 1–10 / `out` 0) · price band (`budget` <500 / `mid` ≤1500 / `premium`) — of the price the shopper pays, i.e. the sale price while a promo is on                        |
 | `g:custom_label_4`                         | sales velocity from PAID orders of the last 90 days (`OrderRepository.countSoldByVariantSince`): `bestseller` ≥10 units · `popular` ≥3 · `standard`                                                                                              |
+| `g:excluded_destination`                   | `Shopping_ads`, only for a SKU the owner switched to «не рекламувати» on the admin page «Реклама товарів» — the item stays in the feed and in free listings (`ADS_CONTROL.md`)                                                                       |
 
 ### Title
 

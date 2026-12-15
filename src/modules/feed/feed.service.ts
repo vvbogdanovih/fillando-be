@@ -1,3 +1,4 @@
+import { AdsControlService } from '../ads-control/ads-control.service'
 import { once } from 'node:events'
 import { createGzip, gunzipSync } from 'node:zlib'
 import { LegacyCatalogWritePolicy } from '../catalog-safety/legacy-catalog-write.interceptor'
@@ -188,7 +189,9 @@ export class FeedService {
 		 * of public categories are exported and v2 rows are formatted from their definitions.
 		 * Without it (unit specs) the legacy barrier applies unchanged.
 		 */
-		@Optional() private readonly publicCategories?: CategoryPublicReadService
+		@Optional() private readonly publicCategories?: CategoryPublicReadService,
+		/** SKUs the owner took out of paid ads; absent in unit specs, where nothing is excluded. */
+		@Optional() private readonly adsControl?: AdsControlService
 	) {}
 
 	private get adapted() {
@@ -267,13 +270,14 @@ export class FeedService {
 		try {
 			const catalogStamp = await this.catalogPolicy.beginRead(this.adapted)
 			const since = new Date(Date.now() - SALES_WINDOW_DAYS * 24 * 60 * 60 * 1000)
-			const [allLandings, unitsSold, publicCategories, tree] = await Promise.all([
+			const [allLandings, unitsSold, publicCategories, tree, adsOff] = await Promise.all([
 				this.landingRepository.findActive(),
 				this.orderRepository.countSoldByVariantSince(since),
 				// Visibility and contract only; the definitions are read per row batch (Plan-0010 D06).
 				this.publicCategories?.productCategories() ?? Promise.resolve(null),
 				// Groups included: the root a category sits under is `custom_label_0`.
-				this.publicCategories?.findVisibleTree() ?? Promise.resolve(null)
+				this.publicCategories?.findVisibleTree() ?? Promise.resolve(null),
+				this.adsControl?.offSkus() ?? Promise.resolve(new Set<string>())
 			])
 			const rootSlugs = tree ? rootSlugsOf(tree) : null
 			// Adapted: a SKU is exported only under a public category; landings only under a
@@ -406,6 +410,7 @@ export class FeedService {
 					inGroup: grouped.has(row.product_id),
 					rootSlug: row.category ? rootSlugs?.get(row.category.id) : undefined,
 					unitsSold: unitsSold.get(row.id) ?? 0,
+					adsExcluded: adsOff.has(row.sku.trim().toLowerCase()),
 					now: generatedAt
 				})
 				if (!built.ok) {

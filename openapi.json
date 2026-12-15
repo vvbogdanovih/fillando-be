@@ -6631,6 +6631,179 @@
         ]
       }
     },
+    "/admin/ads": {
+      "get": {
+        "operationId": "AdsControlController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Реклама товарів: результати Google Shopping за 28 днів, режими, пропозиції й журнал",
+        "tags": [
+          "Admin ads control"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/ads/products/{sku}": {
+      "patch": {
+        "operationId": "AdsControlController_setMode",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAdsModeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Режим реклами одного артикулу: auto / always / off",
+        "tags": [
+          "Admin ads control"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/ads/products/{sku}/snooze": {
+      "post": {
+        "operationId": "AdsControlController_snooze",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "«Залишити»: не пропонувати артикул до кінця строку з правил",
+        "tags": [
+          "Admin ads control"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/ads/rules": {
+      "put": {
+        "operationId": "AdsControlController_updateRules",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsRulesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Пороги, за якими артикул потрапляє в пропозиції",
+        "tags": [
+          "Admin ads control"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
+    "/admin/ads/journal/{id}/revert": {
+      "post": {
+        "operationId": "AdsControlController_revert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsJournalEntryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Відкотити одну зміну з журналу",
+        "tags": [
+          "Admin ads control"
+        ],
+        "security": [
+          {
+            "access-cookie": []
+          }
+        ],
+        "description": "Requires role: ADMIN (access cookie)."
+      }
+    },
     "/discount-coupons": {
       "get": {
         "description": "Requires role: ADMIN (access cookie).\n\nGet paginated discount coupons with optional filters by active flag and code search query. Admin only.",
@@ -15024,6 +15197,268 @@
           "ads",
           "customers",
           "returning_customers"
+        ]
+      },
+      "AdsPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "AdsRulesDto": {
+        "type": "object",
+        "properties": {
+          "min_clicks": {
+            "type": "number",
+            "description": "Мінімум кліків за 28 днів, щоб оцінювати товар"
+          },
+          "min_roas_percent": {
+            "type": "number",
+            "description": "Окупність у відсотках, нижче якої товар пропонується вимкнути"
+          },
+          "snooze_days": {
+            "type": "number",
+            "description": "На скільки днів «Залишити» прибирає товар із пропозицій"
+          }
+        },
+        "required": [
+          "min_clicks",
+          "min_roas_percent",
+          "snooze_days"
+        ]
+      },
+      "AdsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "clicks": {
+            "type": "number"
+          },
+          "conversions": {
+            "type": "number"
+          },
+          "roas_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "total": {
+            "type": "number",
+            "description": "Активні SKU"
+          },
+          "off": {
+            "type": "number",
+            "description": "Активні SKU в режимі «не рекламувати»"
+          }
+        },
+        "required": [
+          "cost",
+          "value",
+          "clicks",
+          "conversions",
+          "roas_percent",
+          "total",
+          "off"
+        ]
+      },
+      "AdsProductRowDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "clicks": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "conversions": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "roas_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "off"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "snoozed_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "proposal": {
+            "type": "boolean",
+            "description": "Правила радять зняти товар з реклами"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "slug",
+          "clicks",
+          "cost",
+          "conversions",
+          "value",
+          "roas_percent",
+          "mode",
+          "decided_at",
+          "snoozed_until",
+          "proposal"
+        ]
+      },
+      "AdsJournalEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "mode",
+              "snooze"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "off"
+            ],
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "off"
+            ],
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reverted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "action",
+          "from",
+          "to",
+          "created_at",
+          "reverted_at"
+        ]
+      },
+      "AdsOverviewDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/AdsPeriodDto"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Коли прочитано Google Ads"
+          },
+          "stats_error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Чому немає статистики Google Ads"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/AdsRulesDto"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdsTotalsDto"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdsProductRowDto"
+            }
+          },
+          "journal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdsJournalEntryDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "fetched_at",
+          "stats_error",
+          "rules",
+          "totals",
+          "rows",
+          "journal"
+        ]
+      },
+      "SetAdsModeDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "off"
+            ],
+            "description": "auto — за правилами; always / off — рішення власника"
+          }
+        },
+        "required": [
+          "mode"
         ]
       },
       "CreateDiscountCouponDto": {

@@ -495,6 +495,16 @@ fingerprint, created_at}`; valid for its revision only, removed after execution)
 document: the home page's copy (strip, banner, side card, band — TD-0015) and collections — a category/landing or `product_ids`; the `/catalog` intro is
 storefront copy, not stored; `STOREFRONT_SETTINGS.md`).
 
+### Ads control collections
+
+Owned by `src/modules/ads-control/` (see `ADS_CONTROL.md`).
+
+| Collection          | `_id`             | Fields                                                              |
+| ------------------- | ----------------- | ------------------------------------------------------------------- |
+| `ads_product_modes` | lower-cased SKU   | `mode` (`auto` \| `always` \| `off`), `decided_at`, `snoozed_until`  |
+| `ads_journal`       | ObjectId          | `sku`, `name`, `action` (`mode` \| `snooze`), `from`, `to`, `reverted_at`, `createdAt` |
+| `ads_settings`      | `'rules'`         | `min_clicks`, `min_roas_percent`, `snooze_days`                     |
+
 ### `numbers`
 
 Schema: `src/database/mongoose/schemas/numbers.schema.ts`

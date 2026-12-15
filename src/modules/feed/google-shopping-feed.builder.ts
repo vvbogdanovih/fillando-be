@@ -261,6 +261,11 @@ export interface BuildItemContext {
 	rootSlug?: string
 	/** Units of this variant sold in the trailing window; omitted → 0 → `standard`. */
 	unitsSold?: number
+	/**
+	 * The owner switched paid ads off for this SKU (admin «Реклама товарів»): the item stays in
+	 * the feed and in free listings, and Merchant keeps it out of Shopping ads.
+	 */
+	adsExcluded?: boolean
 	/** The generation instant — decides which promotions are on (TD-0012); omitted → now. */
 	now?: Date
 }
@@ -415,6 +420,7 @@ export const buildItem = (row: FeedRawRow, ctx: BuildItemContext): BuiltItem => 
 		tag('g:custom_label_3', priceBandLabel(promo?.sale_price ?? row.price)),
 		tag('g:custom_label_4', salesVelocityLabel(ctx.unitsSold ?? 0))
 	)
+	if (ctx.adsExcluded) lines.push(tag('g:excluded_destination', 'Shopping_ads'))
 
 	return {
 		ok: true,

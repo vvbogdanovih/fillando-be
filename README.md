@@ -95,6 +95,17 @@ Restoring **production** from an archive is not automated — see the release ru
 | `GOOGLE_CLIENT_SECRET`    | Google OAuth client secret                     |
 | `GOOGLE_CALLBACK_URL`     | Google OAuth redirect URI                      |
 | `FRONTEND_URL`            | Allowed CORS origin + post-OAuth redirect base |
+| `PROM_API_KEY`            | Prom seller API key                            |
+
+Optional:
+
+| Variable | Description |
+| --- | --- |
+| `RUN_CRON` | default false — enables in-process scheduled jobs; set `true` on one instance only (`src/docs/PROM_AVAILABILITY_SYNC.md`) |
+| `GOOGLE_ADS_CUSTOMER_ID` + `GOOGLE_SERVICE_ACCOUNT_BASE64` or `GOOGLE_SERVICE_ACCOUNT_FILE` | read-only Google Ads totals for admin analytics (`src/docs/GOOGLE_ADS_AND_GA4.md`) |
+| `GOOGLE_ANALYTICS_PROPERTY_ID` | numeric GA4 property ID for `yarn ga:query`, same service account as Viewer |
+| `INTERNAL_API_TOKEN` | min 32 chars — requests with `X-Internal-Token` bypass rate limits; shared with the frontend (`src/docs/API_AND_SWAGGER.md` §4a) |
+| `REVALIDATE_SECRET` | min 32 chars — sent as `x-revalidate-secret` to the frontend's `POST /api/revalidate`; same value on the frontend, never `NEXT_PUBLIC_*` (`src/docs/STOREFRONT_REVALIDATION.md`) |
 
 All variables are validated at startup via a Zod schema (`src/common/constants/env.constant.ts`).
 The server will refuse to start if any required variable is missing or invalid.
